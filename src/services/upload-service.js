@@ -11,7 +11,7 @@ import {
     parseJsonCol,
 } from '../dao/scoped.js';
 import { listSnapshots as listSlaSnapshots, getSnapshotById } from './sla-service.js';
-import { documentRevision } from '../utils/ai-report-helpers.js';
+import { DEFAULT_REPORT_META, documentRevision } from '../utils/ai-report-helpers.js';
 
 const IMPORT_SETTINGS_KEY = 'import_settings';
 const DEFAULT_TEMPLATE_KEY = 'monthly_default_template';
@@ -608,7 +608,7 @@ export async function getDefaultTemplate() {
                 logoWidth: 120,
                 title: { zh: '运营运维 SLA 月度质量报告', en: 'Monthly Operations Quality Report' },
                 subtitle: { zh: '数字人云端运行版', en: 'Cloud Edition' },
-                meta: [],
+                meta: DEFAULT_REPORT_META.map((m) => ({ ...m, label: { ...m.label }, value: { ...m.value }, heightUnits: m.span === 12 ? 2 : 0 })),
                 sections: [],
                 footer: { zh: '内部运营资料', en: 'Internal Operations Report' },
             },

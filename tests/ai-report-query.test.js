@@ -118,4 +118,39 @@ test('取数查询：支持月报大纲来源（chapters）与 null 来源明确
         /数据源「missingSource」本月没有取到数据/
     );
     assert.match(Q.GUIDE, /kind "report"/);
+    assert.match(Q.GUIDE, /"field":"no","op":"notEmpty"/);
+
+    // 隐藏标题或取消编号的章节（no 为空、numbered 为 false）应被章节导航过滤掉
+    const navInput = {
+        r1: {
+            chapters: [
+                { id: 'c0', no: '', numbered: false, title: '新章节', anchor: '#air-chapter-c0', cells: [] },
+                { id: 'c1', no: '01', numbered: true, title: '网络变更', anchor: '#air-chapter-c1', cells: [] },
+                { id: 'c2', no: '02', numbered: true, title: 'SR与事件', anchor: '#air-chapter-c2', cells: [] },
+            ]
+        }
+    };
+    const navRows = Q.run({
+        shape: 'rows',
+        from: 'r1',
+        where: [{ field: 'type', op: '=', value: 'chapter' }, { field: 'no', op: 'notEmpty' }],
+        columns: { label: 'label', anchor: 'anchor', no: 'no' }
+    }, navInput);
+    assert.deepEqual(navRows, [
+        { label: '网络变更', anchor: '#air-chapter-c1', no: '01' },
+        { label: 'SR与事件', anchor: '#air-chapter-c2', no: '02' },
+    ]);
+});
+
+test('基座版 AI 月报默认模板包含部门、报告时间、密级等表头元信息', async () => {
+    const { DEFAULT_REPORT_META, fromLegacyTemplate } = await import('../src/utils/ai-report-helpers.js');
+
+    const nullDoc = fromLegacyTemplate(null, '2026-10');
+    const emptyDoc = fromLegacyTemplate({ document: { meta: [] } }, '2026-10');
+
+    const expectedLabels = ['部门', '报告时间', '密级', '报告编号', '数据月份', '审核人', '报告目标'];
+    assert.deepEqual(DEFAULT_REPORT_META.map((m) => m.label.zh), expectedLabels);
+    assert.deepEqual(nullDoc.template.meta.map((m) => m.label.zh), expectedLabels);
+    assert.deepEqual(emptyDoc.template.meta.map((m) => m.label.zh), expectedLabels);
+    assert.equal(nullDoc.template.meta.find((m) => m.label.zh === '密级')?.value.zh, '内部公开');
 });

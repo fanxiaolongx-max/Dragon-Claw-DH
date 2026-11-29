@@ -420,8 +420,21 @@ export function normalizeReport(input) {
     };
 }
 
+export const DEFAULT_REPORT_META = [
+    { id: 'meta-dept', label: bilingual('部门', 'Department'), value: bilingual('', ''), span: 4 },
+    { id: 'meta-report-time', label: bilingual('报告时间', 'Report date'), value: bilingual('', ''), span: 4 },
+    { id: 'meta-security', label: bilingual('密级', 'Classification'), value: bilingual('内部公开', 'Internal'), span: 4 },
+    { id: 'meta-report-no', label: bilingual('报告编号', 'Report number'), value: bilingual('', ''), span: 4 },
+    { id: 'meta-data-month', label: bilingual('数据月份', 'Data month'), value: bilingual('', ''), span: 4 },
+    { id: 'meta-reviewer', label: bilingual('审核人', 'Reviewer'), value: bilingual('', ''), span: 4 },
+    { id: 'meta-goal', label: bilingual('报告目标', 'Report objectives'), value: bilingual('', ''), span: 12 },
+];
+
 export function fromLegacyTemplate(legacy, reportMonth = '') {
     const doc = legacy?.document || legacy || {};
+    const meta = Array.isArray(doc.meta) && doc.meta.length
+        ? doc.meta.map((m) => ({ id: m.id, label: m.label, value: m.value, span: m.span }))
+        : DEFAULT_REPORT_META.map((m) => ({ ...m, label: { ...m.label }, value: { ...m.value } }));
     return normalizeReport({
         name: doc.name || 'AI 月报',
         reportMonth,
@@ -430,10 +443,7 @@ export function fromLegacyTemplate(legacy, reportMonth = '') {
             logoWidth: doc.logoWidth,
             title: doc.title || bilingual('运营运维 SLA 月度质量报告', 'Monthly Operations Quality Report'),
             subtitle: doc.subtitle || bilingual('Digital Human Cloud Web Edition', 'Monthly Governance Summary'),
-            meta: Array.isArray(doc.meta) ? doc.meta.map((m) => ({ label: m.label, value: m.value, span: m.span })) : [
-                { id: 'meta-period', label: bilingual('报告周期', 'Period'), value: bilingual(reportMonth || '', reportMonth || ''), span: 4 },
-                { id: 'meta-team', label: bilingual('输出团队', 'Owner'), value: bilingual('AIOps 运营团队', 'AIOps Team'), span: 4 },
-            ],
+            meta,
             footer: doc.footer || bilingual('内部运营资料 · 请勿外传', 'Internal Operations Report'),
         },
         chapters: (doc.sections || []).filter((s) => !s.overview).length
