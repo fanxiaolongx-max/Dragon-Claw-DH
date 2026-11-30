@@ -1,8 +1,8 @@
 {
   "zh": [
-    "共享对话顶部标题右侧会叠放显示正在看这个对话的成员头像（中文姓名取后两个字，工号取前两位），正在提问的人带高亮圈和呼吸点；悬停可看到在线名单和各自状态。"
+    "共享对话标题旁的在线头像不再被标题栏裁掉一圈，头像之间间距更清楚。"
   ],
   "en": [
-    "Shared conversations now show overlapping avatars of members currently viewing next to the title (last two characters of Chinese names, or the first two of an employee ID). Whoever is asking gets a highlighted ring with a pulsing dot, and hovering shows who is online and what each person is doing."
+    "Online avatars next to a shared conversation's title are no longer clipped by the title bar and are spaced more clearly."
   ]
 }
