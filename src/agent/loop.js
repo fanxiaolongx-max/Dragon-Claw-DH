@@ -18,8 +18,11 @@ import { readChatUpload } from '../services/chat-upload-service.js';
 import { toolByName, schemaDigest, imageMime, MAX_IMAGE_BYTES } from './tools.js';
 import { enabledTools, recordToolCalls } from '../services/tool-catalog-service.js';
 import { pushAdminAlert } from '../services/alert-service.js';
+import { budgetConfig, createStepBudget, stopNotice, closingPrompt } from './step-budget.js';
 
-const MAX_ROUNDS = 16;
+// 单轮步数预算（一步 = 一次模型往返，一步可同时调用多个工具）：基础 30 步，仍在推进时自动延长到硬上限，
+// 原地打转或连续失败时提前停下；停下时让模型不带工具总结进展（见 step-budget.js）
+const COMPACT_RETRY_STEPS = 8; // 压缩失败后隔几步再试一次
 const MAX_TOOL_RESULT = 30_000;
 const MAX_HISTORY_MSG = 8_000;
 const KEEP_IMAGE_MESSAGES = 2;
@@ -221,7 +224,8 @@ export async function runAgent({ settings, identity, history, skillIds = [], lan
     let reviewNudged = false;
     let emptyNudges = 0;
     let compactions = 0;
-    let compactFailed = false;
+    let compactRetryAt = 0; // 压缩失败后，到这一轮之前不再尝试
+    let contextDegraded = false; // 较早的步骤被直接移出上下文：不再延长步数
     let forceNoTools = false;
     let lastPromptTokens = 0;
     let stepMaxOutput = Number(active?.maxOutputTokens || 0);
@@ -251,10 +255,24 @@ export async function runAgent({ settings, identity, history, skillIds = [], lan
     let toolsOn = true;
     let toolCallCount = 0;
     let historySearchCalls = 0;
+    const budgetEnv = budgetConfig();
+    const budget = createStepBudget(budgetEnv);
+    let stopReason = 'done';
+    let stuck = null;
+    let needClosing = false;
+    // 执行提示：上一条已是用户消息（如 view_image 附图）时并进去，不连发两条用户消息
+    const pushHint = (text) => {
+        const last = messages[messages.length - 1];
+        if (last && last.role === 'user') last.content = `${last.content}\n\n${text}`;
+        else messages.push({ role: 'user', content: text });
+    };
 
-    while (rounds < MAX_ROUNDS) {
+    while (rounds < budget.limit) {
         rounds += 1;
-        const lastRound = rounds === MAX_ROUNDS;
+        const checkpoint = budget.beforeStep(rounds, { inputTokens: usage.inputTokens, contextDegraded, toolCallCount });
+        if (checkpoint?.extended) emit({ type: 'status', status: `任务仍在推进，单轮步数预算自动延长到 ${checkpoint.limit} 步` });
+        if (checkpoint?.warn) pushHint(checkpoint.warn);
+        const lastRound = rounds === budget.limit;
         // 只保留最近两条 view_image 附图消息，较早的图片换成文字说明，避免重复占用上下文
         const oldImgMsgs = messages.filter((m) => ephemeralImages.has(m) && m.images?.length);
         for (const m of oldImgMsgs.slice(0, -KEEP_IMAGE_MESSAGES)) {
@@ -266,7 +284,7 @@ export async function runAgent({ settings, identity, history, skillIds = [], lan
         const windowTokens = windowFor(active?.model, active?.contextWindow);
         const usedTokens = Math.max(estimateRequest(system, activeTools, messages), lastPromptTokens);
         const threshold = compactThreshold(windowTokens, stepMaxOutput || active?.maxOutputTokens);
-        if (!compactFailed && compactions < MAX_COMPACTIONS && usedTokens >= threshold && messages.length > 4) {
+        if (rounds >= compactRetryAt && compactions < MAX_COMPACTIONS && usedTokens >= threshold && messages.length > 4) {
             compactions += 1;
             emit({ type: 'compaction', phase: 'start', usedTokens, windowTokens });
             try {
@@ -277,6 +295,7 @@ export async function runAgent({ settings, identity, history, skillIds = [], lan
                 if (compacted?.messages?.length) {
                     messages = compacted.messages;
                     lastPromptTokens = 0;
+                    budget.forgetRepeats();
                     emit({
                         type: 'compaction',
                         phase: 'done',
@@ -286,12 +305,12 @@ export async function runAgent({ settings, identity, history, skillIds = [], lan
                         windowTokens,
                     });
                 } else {
-                    compactFailed = true;
+                    compactRetryAt = rounds + COMPACT_RETRY_STEPS;
                     emit({ type: 'compaction', phase: 'failed', error: '压缩条件未满足或摘要为空' });
                 }
             } catch (err) {
                 if (signal?.aborted || err?.name === 'AbortError') throw err;
-                compactFailed = true;
+                compactRetryAt = rounds + COMPACT_RETRY_STEPS;
                 emit({ type: 'compaction', phase: 'failed', error: redactText(String(err.message || err), { secrets }) });
             }
         }
@@ -305,13 +324,15 @@ export async function runAgent({ settings, identity, history, skillIds = [], lan
         });
         messages = fitted.messages;
         if (fitted.droppedTurns) {
+            if (rounds > 1) contextDegraded = true;
+            budget.forgetRepeats();
             emit({ type: 'status', status: `较早的 ${fitted.droppedTurns} 轮已移出模型上下文，完整记录仍保留在会话档案中。` });
         }
 
         let roundText = '';
         const callModel = (s) => streamModel({
             settings: stepMaxOutput && stepMaxOutput !== Number(s.maxOutputTokens || 0) ? { ...s, maxOutputTokens: stepMaxOutput } : s,
-            system: lastRound ? `${system}\n\n（已达到工具调用轮数上限：请基于已有信息直接给出最终回答，不要再调用工具。）` : system,
+            system: lastRound ? `${system}\n\n${closingPrompt({ reason: 'limit', steps: rounds - 1, toolCallCount })}` : system,
             messages,
             tools: activeTools,
             signal,
@@ -402,6 +423,7 @@ export async function runAgent({ settings, identity, history, skillIds = [], lan
                 latestPlan = latestPlan.map((item, idx) => idx === latestPlan.length - 1 ? { ...item, status: 'pending' } : item);
                 ctx.emit({ type: 'plan', items: latestPlan });
             }
+            if (lastRound) stopReason = 'limit';
             break;
         }
 
@@ -467,10 +489,15 @@ export async function runAgent({ settings, identity, history, skillIds = [], lan
             const durationMs = Date.now() - t0;
             callLog.push({ name: call.name, ok: Boolean(out.ok) });
             if (!silent) ctx.emit({ type: 'tool_result', callId: call.id, tool: call.name, ok: Boolean(out.ok), summary: String(out.summary || '').slice(0, 120), durationMs, ...(out.output ? { output: redactText(String(out.output), { secrets }).slice(0, 3000) } : {}) });
-            return { call, content: clip(redactText(String(out.content ?? ''), { secrets }), MAX_TOOL_RESULT) };
+            return { call, ok: Boolean(out.ok), content: clip(redactText(String(out.content ?? ''), { secrets }), MAX_TOOL_RESULT) };
         }));
         toolCallCount += results.length;
         for (const r of results) messages.push({ role: 'tool', toolCallId: r.call.id, name: r.call.name, content: r.content });
+        // 无进展检测：相同调用得到相同结果、或连续失败时先提醒，仍不改就停下（任务清单、提问这类记账调用不算）
+        const verdict = budget.recordStep(rounds, results
+            .filter((r) => r.call.name !== 'update_plan' && r.call.name !== 'ask_user')
+            .map((r) => ({ name: r.call.name, args: r.call.args, content: r.content, isError: !r.ok })),
+        { planCompleted: latestPlan.filter((i) => i.status === 'completed').length });
         if (ctx.pendingImages.length) {
             const imgs = ctx.pendingImages.splice(0);
             if (imagesDropped) messages.push({ role: 'user', content: `（系统：view_image 读取了 ${imgs.map((i) => i.name).join('、')}，但当前模型不支持看图。）` });
@@ -490,44 +517,58 @@ export async function runAgent({ settings, identity, history, skillIds = [], lan
             break;
         }
 
-        if (rounds >= MAX_ROUNDS && !signal?.aborted) {
-            // 达到工具轮数上限后，若刚执行完工具，必须给模型一次最终总结机会输出完整的 Markdown 答复
-            const summarySystem = `${system}\n\n【重要指令】：所有工具已执行完毕。请仔细阅读上述所有工具的返回结果，直接向用户输出完整、专业、详实的最终 Markdown 分析与总结报表，切勿再调用任何工具或输出工具调用标签。`;
-            let summaryRoundText = '';
-            const summaryCall = (s) => streamModel({
-                settings: s,
-                system: summarySystem,
-                messages,
-                tools: [],
-                signal,
-                onDelta: (delta) => { summaryRoundText += delta; emit({ type: 'delta', delta }); },
-                onThinking: (delta) => emit({ type: 'thinking', delta }),
-            });
-            try {
-                const summaryOut = await withFailover({
-                    candidates: [active, ...candidates.filter((c) => c.id !== active.id)],
-                    run: summaryCall,
-                    delivered: () => Boolean(summaryRoundText),
-                });
-                const summaryRes = summaryOut.res;
-                if (summaryOut.settings) active = summaryOut.settings;
-                usage.inputTokens += summaryRes.usage.inputTokens;
-                usage.outputTokens += summaryRes.usage.outputTokens;
-                recordRound(summaryRes, active);
-                if (summaryRes.text) {
-                    finalText += (finalText && !/\n\s*$/.test(finalText) ? '\n\n' : '') + summaryRes.text;
-                    messages.push({ role: 'assistant', content: summaryRes.text });
-                }
-                if (finalText.trim() && !asked && latestPlan.length && latestPlan.some((i) => i.status !== 'completed')
-                    && callLog.length && callLog[callLog.length - 1]?.ok !== false) {
-                    latestPlan = latestPlan.map((item) => ({ ...item, status: 'completed' }));
-                    ctx.emit({ type: 'plan', items: latestPlan });
-                }
-            } catch (err) {
-                pushLog({ level: 'WARN', category: 'AI', userId: identity.username, message: `最终总结生成异常: ${err.message}` });
-            }
+        if (verdict.stop) {
+            stuck = verdict.stop;
+            needClosing = true;
             break;
         }
+        if (verdict.nudge) {
+            pushHint(verdict.nudge);
+            emit({ type: 'status', status: verdict.nudgeKind === 'errors' ? '工具连续失败，正在提示模型换个做法…' : '检测到重复调用且结果没有变化，正在提示模型换个思路…' });
+        }
+        // 最后一轮仍调用了工具（个别模型不理会空工具表）：退出循环后不带工具再总结一次
+        if (rounds >= budget.limit) needClosing = true;
+    }
+
+    if (needClosing && !signal?.aborted) {
+        // 停下（步数用完或原地打转）：不带工具再问一次，让模型总结已完成的部分和剩下的步骤，用户回复“继续”即可接着做
+        stopReason = stuck ? stuck.reason : 'limit';
+        const facts = { reason: stopReason, steps: rounds, toolCallCount, base: budget.base, limit: budget.limit, tool: stuck?.tool };
+        const summarySystem = `${system}\n\n${closingPrompt(facts)}`;
+        let summaryRoundText = '';
+        const summaryCall = (s) => streamModel({
+            settings: s,
+            system: summarySystem,
+            messages,
+            tools: [],
+            signal,
+            onDelta: (delta) => { summaryRoundText += delta; emit({ type: 'delta', delta }); },
+            onThinking: (delta) => emit({ type: 'thinking', delta }),
+        });
+        try {
+            const summaryOut = await withFailover({
+                candidates: [active, ...candidates.filter((c) => c.id !== active.id)],
+                run: summaryCall,
+                delivered: () => Boolean(summaryRoundText),
+            });
+            const summaryRes = summaryOut.res;
+            if (summaryOut.settings) active = summaryOut.settings;
+            usage.inputTokens += summaryRes.usage.inputTokens;
+            usage.outputTokens += summaryRes.usage.outputTokens;
+            recordRound(summaryRes, active);
+            if (summaryRes.text) {
+                finalText += (finalText && !/\n\s*$/.test(finalText) ? '\n\n' : '') + summaryRes.text;
+                messages.push({ role: 'assistant', content: summaryRes.text });
+            }
+        } catch (err) {
+            pushLog({ level: 'WARN', category: 'AI', userId: identity.username, message: `最终总结生成异常: ${err.message}` });
+        }
+    }
+    if (stopReason !== 'done' && !signal?.aborted) {
+        // 停下说明同时写出步数和工具调用次数，并告诉用户回复“继续”会做什么
+        const notice = `${finalText.trim() ? '\n\n' : ''}${stopNotice({ reason: stopReason, steps: rounds, toolCallCount, base: budget.base, limit: budget.limit, tool: stuck?.tool })}`;
+        finalText += notice;
+        emit({ type: 'delta', delta: notice });
     }
 
     recordToolCalls(callLog.filter((c) => toolByName.has(c.name)));
@@ -536,9 +577,9 @@ export async function runAgent({ settings, identity, history, skillIds = [], lan
         category: 'AI',
         durationMs: Date.now() - started,
         userId: identity.username,
-        message: `agent model=${active.model} rounds=${rounds} tools=${toolCallCount}`,
+        message: `agent model=${active.model} rounds=${rounds}/${budget.limit} tools=${toolCallCount} stop=${stopReason}`,
         detail: { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens },
     });
     const sanitizedText = finalText.replace(FAKE_TOOL_FOOTER_RE, '').trim();
-    return { text: sanitizedText, usage, rounds, roundMetrics, toolCallCount, events, toolsSupported: toolsOn, model: active };
+    return { text: sanitizedText, usage, rounds, roundMetrics, toolCallCount, stopReason, stepLimit: budget.limit, events, toolsSupported: toolsOn, model: active };
 }

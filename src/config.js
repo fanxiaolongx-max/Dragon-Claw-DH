@@ -26,6 +26,12 @@ export const config = {
     debug: bool(process.env.DEBUG, false),
     nodeEnv: process.env.NODE_ENV || 'production',
 
+    // 智能体单轮步数预算（见 src/agent/step-budget.js）：基础步数、硬上限、单轮输入 token 预算；0 = 用默认值 / 不限。
+    // 用 getter 读取，便于运维改环境变量后立即生效，也便于测试
+    get agentMaxSteps() { return num(process.env.DH_AGENT_MAX_STEPS, 0); },
+    get agentMaxStepsHard() { return num(process.env.DH_AGENT_MAX_STEPS_HARD, 0); },
+    get agentTurnTokenBudget() { return num(process.env.DH_AGENT_TURN_TOKEN_BUDGET, 0); },
+
     port: num(process.env.PORT, 8000),
     host: process.env.HOST || '0.0.0.0',
 
