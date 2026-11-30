@@ -1,8 +1,16 @@
 {
   "zh": [
-    "共享对话标题旁的在线头像不再被标题栏裁掉一圈，头像之间间距更清楚。"
+    "智能体单轮步数改为按进展自动调整：基础 30 步，任务仍在推进时自动延长（最多 120 步）；同一工具用相同参数反复得到相同结果、或工具连续失败时，先提醒模型换思路，仍不改就提前停下。停下时会总结已完成和剩余的事项，回答末尾写明用了多少步、调用了多少次工具，回复“继续”即可接着做。运维可用 DH_AGENT_MAX_STEPS / DH_AGENT_MAX_STEPS_HARD 调整。",
+    "共享对话的名字跟发起者对齐：发起者在侧栏改名或对话生成了新标题后，成员看到的共享对话名字同步更新；共享时专门起的名字在发起者改名前保持不变。",
+    "AI 月报新增「导出月报 SKILL」：把当前月报连同数据、渲染脚本和说明打包成可移植的技能压缩包。",
+    "从列表移除正在打开的第三方或频道对话时，中间区域回到新对话，不再留着已移除对话的内容。",
+    "共享对话的邀请卡片、提问提示条和能力提示在窄屏下自动换行，不再挤出边界。"
   ],
   "en": [
-    "Online avatars next to a shared conversation's title are no longer clipped by the title bar and are spaced more clearly."
+    "The agent's per-turn step budget now adapts to progress: 30 steps to start, extended automatically while work is still advancing (up to 120). Repeating the same tool call with the same result, or a run of failed tool calls, first prompts the model to change approach and then stops early. When it stops, the agent summarizes what is done and what remains, states how many steps and tool calls it used, and continues when you reply \"continue\". Operators can tune it with DH_AGENT_MAX_STEPS / DH_AGENT_MAX_STEPS_HARD.",
+    "Shared conversation names follow the owner: when the owner renames a conversation in the sidebar or it gets a new generated title, members see the new name. A name chosen when sharing stays until the owner renames.",
+    "AI monthly reports add \"Export report SKILL\", which packages the current report with its data, render script and instructions into a portable skill archive.",
+    "Removing an open third-party or channel conversation from the list now returns the main area to a new chat instead of leaving the removed conversation on screen.",
+    "Shared conversation invitation cards, the asking banner and capability chips wrap on narrow screens instead of overflowing."
   ]
 }
