@@ -94,9 +94,11 @@ export async function sharedConversationRoutes(fastify) {
 
         let timer = null;
         let unsubscribe = () => {};
+        let joined = false;
         const close = () => {
             clearInterval(timer);
             unsubscribe();
+            if (joined) { joined = false; share.presenceLeave(sessionId, user); }
             if (!reply.raw.writableEnded) reply.raw.end();
         };
         const send = (event) => {
@@ -106,6 +108,8 @@ export async function sharedConversationRoutes(fastify) {
             if (event.type === 'revoked') close();
         };
         unsubscribe = share.subscribeSharedEvents(sessionId, send, user);
+        joined = true;
+        send(await share.presenceJoin(sessionId, user));
         timer = setInterval(() => send({ type: 'ping' }), 15000);
         req.raw.on('close', close);
         return reply;

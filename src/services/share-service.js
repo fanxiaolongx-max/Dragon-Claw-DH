@@ -488,6 +488,42 @@ function touchLive(stream) {
     })().catch(() => {});
 }
 
+// ── 在线观看：每条 /live 连接算一个观看者；presence 事件带上观看者与正在提问的人（与主线版格式一致） ──
+const viewers = new Map(); // sessionId → Map(userKey → { username, name, count })
+function presenceOf(sid) {
+    const stream = liveHub.get(sid);
+    return {
+        type: 'presence',
+        viewers: [...(viewers.get(sid)?.values() || [])].map((v) => ({ username: v.username, name: v.name })),
+        askingBy: stream?.by || '', askingName: stream?.name || '',
+    };
+}
+const emitPresence = (sid) => emitLive(sid, presenceOf(sid));
+/** 有人打开这段共享对话的实时连接；返回当前在线快照 */
+export async function presenceJoin(sessionId, user) {
+    const sid = String(sessionId || '');
+    if (!sid || !user) return presenceOf(sid);
+    if (!viewers.has(sid)) viewers.set(sid, new Map());
+    const map = viewers.get(sid);
+    const key = userKey(user);
+    const viewer = map.get(key) || { username: user, name: await nameOf(user).catch(() => user), count: 0 };
+    viewer.count += 1;
+    map.set(key, viewer);
+    if (viewer.count === 1) emitPresence(sid);
+    return presenceOf(sid);
+}
+export function presenceLeave(sessionId, user) {
+    const sid = String(sessionId || '');
+    const map = viewers.get(sid);
+    const viewer = map?.get(userKey(user));
+    if (!viewer) return;
+    viewer.count -= 1;
+    if (viewer.count > 0) return;
+    map.delete(userKey(user));
+    if (!map.size) viewers.delete(sid);
+    emitPresence(sid);
+}
+
 export function startLiveStream(sessionId, { by, name, question }) {
     if (!sessionId) return;
     const sid = String(sessionId);
@@ -495,6 +531,7 @@ export function startLiveStream(sessionId, { by, name, question }) {
     const stream = { sessionId: sid, by, name: name || by, question: String(question || '').trim(), startedAt: now, touchedAt: now, heartbeatAt: now, fullText: '', events: [] };
     liveHub.set(sid, stream);
     emitLive(sid, { type: 'stream_start', sessionId: sid, by: stream.by, name: stream.name, question: stream.question });
+    emitPresence(sid);
 }
 
 export function pushLiveDelta(sessionId, delta) {
@@ -527,6 +564,7 @@ export function endLiveStream(sessionId, { error = '' } = {}, by = null) {
     liveHub.delete(sid);
     emitLive(sid, { type: 'stream_finish', ...(error ? { error } : {}), text: stream.fullText });
     emitLive(sid, { type: 'turn_ended', sessionId: sid });
+    emitPresence(sid);
 }
 
 export function getLiveStream(sessionId) {
@@ -538,6 +576,7 @@ export function getLiveStream(sessionId) {
     if (Date.now() - stream.touchedAt > TURN_TTL_MS) {
         liveHub.delete(sid);
         emitLive(sid, { type: 'turn_ended', sessionId: sid, stale: true });
+        emitPresence(sid);
         return null;
     }
     return stream;

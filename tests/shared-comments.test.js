@@ -59,6 +59,38 @@ test('共享对话评论：成员评论、所有人可见、只能删自己的�
         assert.equal((await call('b00000002', 'DELETE', `/api/shared-conversations/session/${sessionId}/comments/${own.data.comment.id}`)).status, 403);
         assert.equal((await call('a00000001', 'DELETE', `/api/shared-conversations/session/${sessionId}/comments/${quoted.data.comment.id}`)).status, 200);
         assert.deepEqual((await call('b00000002', 'GET', `/api/shared-conversations/session/${sessionId}/comments`)).data.comments.map((c) => c.body), ['同意']);
+
+        // 在线观看：两人都打开实时连接 → 都在列表里；一人关掉 → 另一人收到更新
+        const open = async (user) => {
+            const controller = new AbortController();
+            const res = await fetch(`${url}/api/shared-conversations/session/${sessionId}/live`, { headers: { 'x-dh-user': user }, signal: controller.signal });
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder();
+            const queue = [];
+            let buffer = '';
+            const next = async (predicate) => {
+                for (;;) {
+                    while (queue.length) { const event = queue.shift(); if (predicate(event)) return event; }
+                    const { value, done } = await reader.read();
+                    if (done) throw new Error('stream ended');
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop();
+                    for (const line of lines) if (line.trim()) queue.push(JSON.parse(line));
+                }
+            };
+            return { next, close: () => controller.abort() };
+        };
+        const zhang = await open('a00000001');
+        await zhang.next((e) => e.type === 'presence' && e.viewers.length === 1);
+        const li = await open('b00000002');
+        const both = await li.next((e) => e.type === 'presence' && e.viewers.length === 2);
+        assert.deepEqual(both.viewers.map((v) => v.name).sort(), ['张三', '李四']);
+        await zhang.next((e) => e.type === 'presence' && e.viewers.length === 2);
+        zhang.close();
+        const alone = await li.next((e) => e.type === 'presence' && e.viewers.length === 1);
+        assert.equal(alone.viewers[0].name, '李四');
+        li.close();
     } finally {
         await app.close();
         await mock.close();
