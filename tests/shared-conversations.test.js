@@ -89,6 +89,12 @@ test('共享对话：邀请、接受、同一段对话、署名、退出与停�
         assert.equal((await call('b00000002', 'GET', '/api/shared-conversations/mine')).data.items[0].sessionId, sessionId);
         assert.equal((await call('a00000001', 'GET', '/api/shared-conversations/mine')).data.items[0].ownerName, '张三');
 
+        // 共享标题跟发起者对齐：共享时起的名字先保留，发起者在侧栏改名后成员看到新名字
+        assert.equal((await call('b00000002', 'GET', '/api/shared-conversations/mine')).data.items[0].title, '机房切换');
+        assert.equal((await call('a00000001', 'PUT', '/api/ai/conversation-list', { source: 'mine', id: sessionId, title: '机房切换复盘' })).status, 200);
+        assert.equal((await call('b00000002', 'GET', '/api/shared-conversations/mine')).data.items[0].title, '机房切换复盘');
+        assert.equal((await call('a00000001', 'GET', '/api/shared-conversations/mine')).data.items[0].title, '机房切换复盘');
+
         // 同一时间只让一个人提问：别人正在提问时返回 409
         const { getSession } = await import('../src/services/ai-service.js');
         const { claimTurn } = await import('../src/services/share-service.js');

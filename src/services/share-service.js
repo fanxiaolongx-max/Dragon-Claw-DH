@@ -11,7 +11,7 @@ import { BusinessError } from '../core/errors.js';
 import { isSameUserId, listAdmins } from '../core/access.js';
 import { kvGet, sendBaseNotify } from '../dao/scoped.js';
 import { listRecords, getRecord, putRecord, deleteRecord } from './record-store.js';
-import { getSession, saveSession, listMessages } from './ai-service.js';
+import { getSession, saveSession, listMessages, getConversationList } from './ai-service.js';
 import { appendQuestionContext } from './conversation-service.js';
 import { listSkills } from './skill-service.js';
 import { pushAlert } from './alert-service.js';
@@ -145,7 +145,28 @@ export async function sessionAccess(sessionId, user) {
     return m?.status === 'accepted' ? { session, share, role: 'member' } : null;
 }
 
+/** 发起者侧栏里这个对话显示的名字：手动改的名字优先，否则是对话标题（AI 起的标题或首个问题） */
+async function ownerDisplayTitle(share) {
+    const session = await getSession(share.sessionId);
+    if (!session) return '';
+    const prefs = await getConversationList(session.owner).catch(() => []);
+    const pref = (Array.isArray(prefs) ? prefs : []).find((p) => String(p?.source || 'mine') === 'mine' && String(p?.id) === String(share.sessionId));
+    return cleanTitle(pref?.title || session.title);
+}
+
+/**
+ * 共享标题跟发起者对齐：发起者改名 / AI 起了新标题后共享标题跟着变（自上次同步后变了才跟，
+ * 共享时明确起的标题不会被原样的旧名字覆盖）。成员自己改过的名字存在成员的列表偏好里，不受影响。
+ */
+async function alignTitle(share) {
+    if (!share || share.status !== 'active') return share;
+    const display = await ownerDisplayTitle(share).catch(() => '');
+    if (!display || display === share.syncedTitle) return share;
+    return saveShare({ ...share, title: display, syncedTitle: display });
+}
+
 async function describe(share, me) {
+    share = await alignTitle(share);
     const dir = await directory();
     const list = (await members(share.id)).filter((m) => !['left', 'removed'].includes(m.status));
     const all = [{ username: share.owner, role: 'owner', status: 'accepted', via: 'owner' }, ...list.filter((m) => !same(m.username, share.owner))];
@@ -177,7 +198,11 @@ export async function ensureShare({ user, sessionId, title }) {
         // Each sharing period has its own members, invitations and link.
         share = await saveShare({ id: `shr_${crypto.randomBytes(9).toString('base64url')}`, sessionId: access.session.id, owner: access.session.owner, title: t, linkToken: crypto.randomBytes(18).toString('base64url'), status: 'active', createdAt: Date.now() });
     }
-    if (access.role === 'owner' && t !== share.title) share = await saveShare({ ...share, title: t });
+    // 记下发起者此刻侧栏里的名字：之后它变了（改名 / AI 起了标题），共享标题再跟着变
+    const display = access.role === 'owner' ? await ownerDisplayTitle(share).catch(() => '') : '';
+    if (access.role === 'owner' && (t !== share.title || (display && display !== share.syncedTitle))) {
+        share = await saveShare({ ...share, title: t, ...(display ? { syncedTitle: display } : {}) });
+    }
     return share;
 }
 
