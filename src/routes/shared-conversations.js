@@ -3,6 +3,7 @@
 import { resolveRequestIdentity } from '../core/identity.js';
 import { BusinessError } from '../core/errors.js';
 import * as share from '../services/share-service.js';
+import * as comments from '../services/comment-service.js';
 
 export async function sharedConversationRoutes(fastify) {
     const resolveMe = (req) => {
@@ -109,6 +110,13 @@ export async function sharedConversationRoutes(fastify) {
         req.raw.on('close', close);
         return reply;
     });
+    // 评论：整条消息评论或选中文字评论，所有成员可见
+    fastify.get('/session/:sessionId/comments', async (req) => comments.listComments({ user: me(req), sessionId: req.params.sessionId }));
+    fastify.post('/session/:sessionId/comments', async (req) => ({ comment: await comments.addComment({
+        user: me(req), sessionId: req.params.sessionId, anchor: req.body?.anchor, quote: req.body?.quote, prefix: req.body?.prefix,
+        suffix: req.body?.suffix, start: req.body?.start, body: req.body?.body,
+    }) }));
+    fastify.delete('/session/:sessionId/comments/:id', async (req) => comments.removeComment({ user: me(req), sessionId: req.params.sessionId, id: req.params.id }));
     fastify.post('/session/:sessionId/leave', async (req) => share.leave({ user: me(req), sessionId: req.params.sessionId }));
     fastify.post('/session/:sessionId/remove', async (req) => ({ share: await share.removeMember({ user: me(req), sessionId: req.params.sessionId, target: String(req.body?.username || '') }) }));
 }

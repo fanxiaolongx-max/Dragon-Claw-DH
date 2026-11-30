@@ -675,6 +675,10 @@ export async function customToolSharedWith(slug, ownerId, viewer) {
 }
 
 export { same as sameUser };
+/** 账号的显示名（评论署名用） */
+export async function displayNameOf(user) { return nameOf(user, await directory()); }
+/** 评论有变化：通知正在看这段共享对话的所有人刷新评论 */
+export function notifyComments(sessionId) { if (sessionId) emitLive(String(sessionId), { type: 'comments' }); }
 
 // ── 共享对话外部能力感知（缺失 Skill / 工具）与私有 Skill 临时授权审批 ──
 function historyCapabilitiesIn(msgs = []) {
