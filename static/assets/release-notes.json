@@ -1,14 +1,10 @@
 {
   "zh": [
-    "对话里的工具调用默认收成一个“步骤组”：进行中时折叠头实时滚动显示当前步骤，完成后显示步骤数、主要工具和失败数，点一下平滑展开；生成的图片、文件卡片和审批卡仍在外面直接可见。",
-    "历史记录改为分页加载：打开对话只取最近一页，向上滚动再加载更早的；较大的工具输出只带大小，点“查看输出”时再加载，较大的响应自动压缩，长对话打开明显更快。",
-    "共享对话的评论改为紧凑的评论胶囊，短评论在回答下方排成一行，长评论可展开；服务状态面板跟随主题配色。",
-    "很长的对话滚动更顺：屏幕外较早的消息暂不排版绘制，滚到附近时再渲染，导出对话时仍完整输出。"
+    "共享对话卡顿优化：实时通道在线时，兜底同步从每 4 秒放宽到每 25 秒，一轮回答结束时立即对齐。",
+    "打开带大量文件卡片的历史对话时，文件行数和大小改为滚动到附近才读取，并限制同时读取的数量；没有可用工作目录时不再发出注定失败的请求，文件状态查询也改为排队进行。"
   ],
   "en": [
-    "Tool calls in a reply now collapse into a step group. While running, the header shows the current step; when done it shows the step count, main tools and failures. Click to expand smoothly. Generated images, file cards and approval cards stay visible outside the group.",
-    "Chat history now loads in pages: opening a chat fetches the latest page and older messages load as you scroll up. Large tool output is listed by size and loaded when you open Show output, and large responses are compressed, so long chats open much faster.",
-    "Comments in shared chats now appear as compact chips; short comments sit in a row below the reply and long ones expand. The service status panel follows the theme colors.",
-    "Very long chats scroll more smoothly: earlier messages off screen are rendered only when you scroll near them, and exports still include everything."
+    "Shared chats feel lighter: while the live channel is connected, the fallback sync runs every 25 seconds instead of every 4, and a finished answer triggers an immediate refresh.",
+    "When you open a chat with many file cards, line counts and sizes load only as cards scroll into view, a few at a time. Cards without a usable working folder no longer send requests that are bound to fail, and file status checks are queued."
   ]
 }
