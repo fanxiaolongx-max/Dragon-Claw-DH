@@ -382,7 +382,7 @@ export async function createServer() {
     // 大响应压缩：快照、月报这类 JSON 动辄十几 MB，gzip 后通常只剩一成，网关和浏览器都轻松得多。
     // 只处理已经在内存里的文本响应；流式对话和静态文件不经过这里。
     app.addHook('onSend', async (req, reply, payload) => {
-        if (typeof payload !== 'string' || payload.length < 32 * 1024) return payload;
+        if (typeof payload !== 'string' || payload.length < 8 * 1024) return payload;
         if (reply.getHeader('content-encoding') || !/\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) return payload;
         if (!/json|text|javascript|xml/.test(String(reply.getHeader('content-type') || ''))) return payload;
         const zipped = await gzipAsync(payload, { level: 5 });

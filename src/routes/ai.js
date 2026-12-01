@@ -66,6 +66,21 @@ import {
 } from '../services/chat-live-runs.js';
 import { TRANSLATE_SYSTEM_PROMPT } from '../services/business/translate-prompt.js';
 
+const LAZY_OUTPUT_MIN = 1500;
+function liteMessages(sessionId, items) {
+    return (items || []).map((item) => {
+        if (!Array.isArray(item?.events) || !item.events.some((e) => e?.type === 'tool_result' && typeof e.output === 'string' && e.output.length > LAZY_OUTPUT_MIN)) return item;
+        return {
+            ...item,
+            events: item.events.map((e) => {
+                if (e?.type !== 'tool_result' || typeof e.output !== 'string' || e.output.length <= LAZY_OUTPUT_MIN || !e.callId) return e;
+                const { output, ...rest } = e;
+                return { ...rest, outputSize: output.length, outputUrl: `/api/ai/sessions/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(item.id)}/tool-output/${encodeURIComponent(e.callId)}` };
+            }),
+        };
+    });
+}
+
 export async function aiRoutes(fastify) {
     const ownerOf = (req) => resolveRequestIdentity(req).username;
 
@@ -175,11 +190,34 @@ export async function aiRoutes(fastify) {
         return { deleted: true };
     });
 
+    // 历史消息：带 limit 时分页（打开对话只取最近一页，向上滚动按 before 游标取更早的）；
+    // 工具输出（命令输出等）占体积大头，列表里只带大小，展开「查看输出」时再按需取
     fastify.get('/sessions/:sessionId/messages', async (req, reply) => {
         const access = await accessSession(req);
         if (!access) return notFound(reply);
-        const items = await decorateMessages(await listMessages(req.params.sessionId), { share: access.share, ownerId: access.session.owner, viewer: ownerOf(req) });
-        return { items, live: isRunning(req.params.sessionId, ownerOf(req)) };
+        const sessionId = req.params.sessionId;
+        const all = await decorateMessages(await listMessages(sessionId), { share: access.share, ownerId: access.session.owner, viewer: ownerOf(req) });
+        const live = isRunning(sessionId, ownerOf(req));
+        if (req.query?.limit === undefined) return { items: liteMessages(sessionId, all), live };
+        const size = Math.min(100, Math.max(1, Math.floor(Number(req.query.limit)) || 30));
+        let end = all.length;
+        if (req.query.before) {
+            end = all.findIndex((m) => String(m.id) === String(req.query.before));
+            if (end < 0) return reply.code(400).send({ code: 'AI_CHAT_CURSOR_INVALID', error: '分页游标无效' });
+        }
+        const start = Math.max(0, end - size);
+        return { items: liteMessages(sessionId, all.slice(start, end)), hasMore: start > 0, total: all.length, live };
+    });
+
+    // 按需取一条工具调用的完整输出
+    fastify.get('/sessions/:sessionId/messages/:messageId/tool-output/:callId', async (req, reply) => {
+        const access = await accessSession(req);
+        if (!access) return notFound(reply);
+        const message = (await listMessages(req.params.sessionId)).find((m) => String(m.id) === String(req.params.messageId));
+        const hit = (Array.isArray(message?.events) ? message.events : []).find((e) => e?.type === 'tool_result' && String(e.callId) === String(req.params.callId) && typeof e.output === 'string');
+        if (!hit) return reply.code(404).send({ code: 'TOOL_OUTPUT_NOT_FOUND', error: '找不到这次工具调用的输出' });
+        reply.header('cache-control', 'private, max-age=300');
+        return { output: hit.output };
     });
 
     // 切回后台仍在回复的对话：补放已输出的内容并接着推送；没有进行中的回复返回 204
