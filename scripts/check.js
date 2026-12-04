@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -178,6 +179,11 @@ export async function runCheck() {
         }
         if (/localhost:\d+/i.test(src)) {
             errors.push(`R4 前端违规 (${rel(file)})：包含硬编码 localhost:port`);
+        }
+        // 语法检查：一个前端脚本语法错误会让依赖它的整片界面（菜单、智能体）失效
+        if (!/^\s*(import|export)\s/m.test(src)) {
+            try { new vm.Script(src, { filename: rel(file) }); }
+            catch (error) { errors.push(`R0 前端语法错误 (${rel(file)})：${error.message}`); }
         }
     }
 
