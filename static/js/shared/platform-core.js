@@ -1005,7 +1005,7 @@ function registerPlatformI18n() {
             'nav.set.sub.logo': 'Manage the platform name, logo and desktop app icons.',
             'nav.set.sub.categories': 'Changes are saved automatically and immediately applied to the category display in "More Tools".',
             'nav.set.sub.items': 'Changes are saved automatically and immediately applied to the grouping and ordering in "More Tools".',
-            'nav.set.sub.ai': 'Changes are saved automatically and immediately applied to Nile's configuration.',
+            'nav.set.sub.ai': 'Changes are saved automatically and immediately applied to Nile’s configuration.',
             'nav.set.sub.update': 'Check, download, and install desktop client updates.',
             'nav.set.sub.backup': 'Backup and restore only affect the current platform\'s databases, attachments, and custom tools, without overwriting other data spaces.',
             'nav.set.sub.snapshotPublish': 'Configure this platform’s read-only snapshot destination and review publishing progress and history.',
