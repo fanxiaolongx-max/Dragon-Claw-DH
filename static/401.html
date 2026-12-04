@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>401 · 请先登录 - Dragon Claw</title>
+    <title>401 · 请先登录 - 埃及代表处工作台</title>
     <script src="js/shared/dh-runtime.js"></script>
     <style>
         :root {
@@ -218,18 +218,18 @@
             <span class="dh401-spark s2" aria-hidden="true">✦</span>
             <div class="dh401-halo" aria-hidden="true"></div>
             <div class="dh401-dragon">
-                <img src="assets/logo.png" alt="Dragon Claw">
+                <img src="assets/logo.png" alt="埃及代表处工作台">
             </div>
             <span class="dh401-tag">401</span>
         </div>
         <div class="dh401-pill" id="dh401Badge">401 Unauthorized · 登录校验未通过</div>
         <h1 class="dh401-title" id="dh401Title">小龙还没认出你是谁哦 ~</h1>
-        <p class="dh401-desc" id="dh401Desc">为保障业务与数据安全，未登录或登录状态已过期时暂无法进入 Dragon Claw。请先登录数字人平台后再继续访问。</p>
+        <p class="dh401-desc" id="dh401Desc">为保障业务与数据安全，未登录或登录状态已过期时暂无法进入埃及代表处工作台。请先登录数字人平台后再继续访问。</p>
         <div class="dh401-actions">
             <a class="dh401-btn primary" id="dh401LoginBtn" href="../">前往数字人平台登录 →</a>
             <button type="button" class="dh401-btn secondary" id="dh401RetryBtn">重新检测登录状态</button>
         </div>
-        <div class="dh401-foot" id="dh401Foot">Dragon Claw · 安全访问守护</div>
+        <div class="dh401-foot" id="dh401Foot">埃及代表处工作台 · 安全访问守护</div>
     </main>
     <script>
         (function () {
@@ -237,13 +237,13 @@
             const isEn = lang.startsWith('en');
             if (isEn) {
                 document.documentElement.lang = 'en';
-                document.title = '401 · Sign In Required - Dragon Claw';
+                document.title = '401 · Sign In Required - CS Egypt Workbench';
                 document.getElementById('dh401Badge').textContent = '401 Unauthorized · Sign in required';
-                document.getElementById('dh401Title').textContent = 'Oops, Dragon Claw needs to know you first ~';
+                document.getElementById('dh401Title').textContent = 'Oops, CS Egypt Workbench needs to know you first ~';
                 document.getElementById('dh401Desc').textContent = 'Access to workspace data is protected. Please sign in to the Digital Human portal first before continuing.';
                 document.getElementById('dh401LoginBtn').textContent = 'Go to Digital Human Portal →';
                 document.getElementById('dh401RetryBtn').textContent = 'Re-check sign-in status';
-                document.getElementById('dh401Foot').textContent = 'Dragon Claw · Protected Workspace';
+                document.getElementById('dh401Foot').textContent = 'CS Egypt Workbench · Protected Workspace';
             }
             const base = String(window.DH_BASE || '');
             const portalUrl = /\/dh\/[^/]+$/i.test(base)

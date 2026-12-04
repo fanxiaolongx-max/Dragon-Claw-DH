@@ -43,7 +43,7 @@
         const appReady = config.appDatasourceId && config.appSchema;
         return `<section class="nch-card">
             <h4>🤖 ${esc(L('数字人基座', 'Digital human base'))}</h4>
-            <p class="nch-desc">${esc(L('平台直接请求基座 REST API（不经过 FastAPI）：NetCare 业务库只读，应用 schema 可读写。启用后可在「NetCare 数据探查」页核对表结构，在首页 Dragon Claw 用 @netcare-data 查询。', 'The platform calls the base REST API directly: the NetCare business database is read-only and the app schema is read-write. Once enabled, review tables in NetCare Explorer and query from Dragon Claw with @netcare-data.'))}</p>
+            <p class="nch-desc">${esc(L('平台直接请求基座 REST API（不经过 FastAPI）：NetCare 业务库只读，应用 schema 可读写。启用后可在「NetCare 数据探查」页核对表结构，在首页小埃用 @netcare-data 查询。', 'The platform calls the base REST API directly: the NetCare business database is read-only and the app schema is read-write. Once enabled, review tables in NetCare Explorer and query from Nile with @netcare-data.'))}</p>
             <div class="nch-status">
                 <span class="nch-pill ${config.enabled ? 'ok' : ''}"><i></i>${esc(config.enabled ? L('已启用', 'Enabled') : L('未启用', 'Disabled'))}</span>
                 <span class="nch-pill ${last ? (last.ok ? 'ok' : 'bad') : ''}"><i></i>${esc(last ? `${last.ok ? L('上次测试通过', 'Last test passed') : L('上次测试失败', 'Last test failed')} · ${time(last.at)}` : L('尚未测试', 'Not tested'))}</span>

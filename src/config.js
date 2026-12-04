@@ -21,7 +21,7 @@ export const STATIC_DIR = path.join(ROOT, 'static');
 export const TEMPLATES_DIR = path.join(ROOT, 'src', 'templates');
 
 export const config = {
-    appName: process.env.APP_NAME || 'Dragon Claw Digital Human',
+    appName: process.env.APP_NAME || 'CS Egypt Workbench',
     appVersion: readVersion(),
     debug: bool(process.env.DEBUG, false),
     nodeEnv: process.env.NODE_ENV || 'production',

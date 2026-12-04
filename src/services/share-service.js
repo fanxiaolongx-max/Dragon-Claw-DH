@@ -260,7 +260,7 @@ export async function invite({ user, sessionId, title, usernames = [], groupIds 
                 sub_module_type: 'writeReport',
                 msg_type: '2',
                 app_msg_params: {
-                    title: `【Dragon Claw】${inviterName} 邀请你加入共享对话`,
+                    title: `【埃及代表处工作台】${inviterName} 邀请你加入共享对话`,
                     content: `「${share.title}」——打开应用即可接受，之后可以接着这段对话继续提问。`,
                     to_user_account: target,
                     type: '1',
@@ -314,7 +314,7 @@ export async function respond({ user, shareId, action }) {
             await pushAlert(targets, {
                 type: 'user_action',
                 severity: 'warn',
-                title: `【Dragon Claw】${actorName} 拒绝了共享对话邀请`,
+                title: `【埃及代表处工作台】${actorName} 拒绝了共享对话邀请`,
                 message: `${actorName}（${user}）已拒绝加入共享对话「${share.title}」。`,
                 source: 'shared-conversation',
                 actor: user,
@@ -1038,7 +1038,7 @@ export async function requestSkillShare({ identity, sessionId, skillId, linkBase
         updatedBy: username,
     });
 
-    const title = `【Dragon Claw】${requesterName} 申请在共享对话中使用技能「${rec.skillName}」`;
+    const title = `【埃及代表处工作台】${requesterName} 申请在共享对话中使用技能「${rec.skillName}」`;
     const content = `成员 ${requesterName}（${username}）在共享对话「${share.title}」中申请临时授权使用你的私有技能 @${rec.skillId}（${rec.skillName}）。同意后将授权给当前共享对话的全部成员使用（不开启全员开放）。`;
     const notificationSummary = await notifySkillApprovers({
         targets: notifyTargets,
@@ -1118,8 +1118,8 @@ export async function respondSkillRequest({ identity, requestId, action, note = 
         ? `${String(updated.linkBase).replace(/\/+$/, '')}/?share=${encodeURIComponent(share.linkToken)}`
         : '';
     const decisionTitle = approved
-        ? `【Dragon Claw】技能「${updated.skillName}」授权申请已通过`
-        : `【Dragon Claw】技能「${updated.skillName}」授权申请未通过`;
+        ? `【埃及代表处工作台】技能「${updated.skillName}」授权申请已通过`
+        : `【埃及代表处工作台】技能「${updated.skillName}」授权申请未通过`;
     const decisionMsg = approved
         ? `${resolverName} 已同意在共享对话「${share.title}」中使用技能 @${updated.skillId}（${updated.skillName}），当前对话成员现可直接使用。`
         : `${resolverName} 暂未同意在共享对话「${share.title}」中使用技能 @${updated.skillId}（${updated.skillName}）${updated.note ? `：${updated.note}` : ''}。`;

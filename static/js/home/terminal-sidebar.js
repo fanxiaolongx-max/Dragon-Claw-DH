@@ -280,7 +280,7 @@
         term.open(tab.node);
         // 只读终端也要能用快捷键复制
         term.attachCustomKeyEventHandler(keyHandler(tab));
-        term.writeln(`\x1b[2m${L('Dragon Claw · 智能体命令输出', 'Dragon Claw · agent command output')}\x1b[0m`);
+        term.writeln(`\x1b[2m${L('埃及代表处工作台 · 智能体命令输出', 'CS Egypt Workbench · agent command output')}\x1b[0m`);
         agentQueue.splice(0).forEach(text => term.write(text));
         return tab;
     }

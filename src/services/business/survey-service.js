@@ -434,7 +434,7 @@ export async function exportSubmissionsWorkbook(templateId = '') {
         for (const field of template.fields) if (!fieldMap.has(field.key)) fieldMap.set(field.key, { label: field.label, exportLabel: field.exportLabel || field.label });
     }
     const workbook = new ExcelJS.Workbook();
-    workbook.creator = 'Dragon Claw';
+    workbook.creator = 'CS Egypt Workbench';
     workbook.created = new Date();
     const sheet = workbook.addWorksheet('六个一信息台账', { views: [{ state: 'frozen', ySplit: 1 }] });
     const dataColumns = Array.from(fieldMap, ([key, config]) => ({

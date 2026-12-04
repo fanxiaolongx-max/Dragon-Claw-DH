@@ -282,7 +282,7 @@
         sub_module_type: 'writeReport',
         msg_type: '1',
         email_params: {
-            title: 'Dragon Claw Digital Human 调试邮件',
+            title: '埃及代表处工作台调试邮件',
             content: '调试面板发送测试邮件通知',
             email_to: '',
             email_cc: '',
@@ -293,7 +293,7 @@
         sub_module_type: 'writeReport',
         msg_type: '2',
         app_msg_params: {
-            title: 'Dragon Claw Digital Human 应用号消息',
+            title: '埃及代表处工作台应用号消息',
             content: '调试面板发送测试应用号消息',
             to_user_account: '',
             type: '1',

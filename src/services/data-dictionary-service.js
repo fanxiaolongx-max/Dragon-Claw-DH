@@ -278,7 +278,7 @@ export async function exportDictionaryXlsx() {
     const SAMPLE_LABEL = { ok: '已收样例', empty: '无数据', error: '收集失败', inconsistent: '取样为空' };
 
     const wb = new ExcelJS.Workbook();
-    wb.creator = 'Dragon Claw DH';
+    wb.creator = 'CS Egypt Workbench DH';
     wb.created = new Date();
     const ws = wb.addWorksheet('表字典', { views: [{ state: 'frozen', xSplit: 1, ySplit: 3, showGridLines: false }], properties: { outlineProperties: { summaryBelow: false } } });
     const groups = [

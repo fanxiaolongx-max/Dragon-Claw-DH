@@ -238,7 +238,7 @@
         const copyBtn = el('button', { class: 'act primary', type: 'button', disabled: !st.open, onclick: async () => toast((await copyText(reminderText(v))) ? '提醒文本已复制，可直接发给数据源负责人' : '复制失败，请手动选择', false) }, '复制提醒文本');
         const tools = el('div', { class: 'bar gov-issue-tools' }, [
             el('label', { class: 'gov-inline' }, ['未解决超过', days, '天标记超期']),
-            el('label', { class: 'gov-inline', title: '开启后，DragonClaw 对话查库时不会用这些表回答，会如实告诉用户数据源还没就绪（有替代表时提示改用）' }, [restrict, '对话中自动限制访问这些表']),
+            el('label', { class: 'gov-inline', title: '开启后，小埃对话查库时不会用这些表回答，会如实告诉用户数据源还没就绪（有替代表时提示改用）' }, [restrict, '对话中自动限制访问这些表']),
             el('span', { class: 'grow' }), copyBtn,
         ]);
         const mark = async (i, notified) => {

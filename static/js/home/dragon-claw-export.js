@@ -12,8 +12,8 @@
     const VIEW_LIMIT = 512 * 1024;         // 工作区文件卡片附带「查看内容」的上限
 
     const T = {
-        zh: { skipped: '超过 {size}，未打包进快照', missing: '文件不存在或无权限，未打包', view: '查看内容', exported: '导出于 {time}', note: '此网页由 Dragon Claw 导出，离线可看；图片与文件已打包在页面内。', trimmed: '只导出了最近 {days} 天内、最多 {count} 条消息，更早的记录未包含' },
-        en: { skipped: 'Larger than {size}; not included', missing: 'Missing or no access; not included', view: 'View content', exported: 'Exported {time}', note: 'Exported from Dragon Claw. Works offline; images and files are embedded in this page.', trimmed: 'Only the last {days} days (up to {count} messages) are included; earlier messages are left out' }
+        zh: { skipped: '超过 {size}，未打包进快照', missing: '文件不存在或无权限，未打包', view: '查看内容', exported: '导出于 {time}', note: '此网页由埃及代表处工作台导出，离线可看；图片与文件已打包在页面内。', trimmed: '只导出了最近 {days} 天内、最多 {count} 条消息，更早的记录未包含' },
+        en: { skipped: 'Larger than {size}; not included', missing: 'Missing or no access; not included', view: 'View content', exported: 'Exported {time}', note: 'Exported from CS Egypt Workbench. Works offline; images and files are embedded in this page.', trimmed: 'Only the last {days} days (up to {count} messages) are included; earlier messages are left out' }
     };
     const lang = () => String(window.ToolsI18n?.getLanguage?.() || localStorage.getItem('tools_lang') || document.documentElement.lang || 'zh').toLowerCase().startsWith('en') ? 'en' : 'zh';
     const t = (key, params = {}) => T[lang()][key].replace(/\{(\w+)\}/g, (_m, name) => params[name] ?? '');
@@ -383,7 +383,7 @@ button:disabled { cursor: default; }
         stripInteractive(content);
         const trimmed = trimToRecent(content, range) || Boolean(range.olderHidden);
         const question = content.querySelector('.dc-msg--user .dc-msg-body')?.textContent.replace(/\s+/g, ' ').trim() || '';
-        const title = question.length > 60 ? `${question.slice(0, 60)}…` : question || 'Dragon Claw';
+        const title = question.length > 60 ? `${question.slice(0, 60)}…` : question || '小埃';
 
         onProgress('files');
         await Promise.all([
@@ -393,7 +393,7 @@ button:disabled { cursor: default; }
         ]);
         absolutizeLinks(content);
 
-        const doc = document.implementation.createHTMLDocument(title || 'Dragon Claw');
+        const doc = document.implementation.createHTMLDocument(title || '小埃');
         doc.documentElement.lang = document.documentElement.lang || (lang() === 'en' ? 'en' : 'zh-CN');
         doc.documentElement.className = document.documentElement.className;
         // Preserve selector context before collectCss prunes unused rules. Without the theme
@@ -416,7 +416,7 @@ button:disabled { cursor: default; }
             <header class="dc-chat-head">
                 <div class="dc-chat-title">
                     ${avatarSrc ? `<img src="${esc(avatarSrc)}" alt="" class="dc-chat-avatar">` : ''}
-                    <span class="dc-chat-name">Dragon Claw</span>
+                    <span class="dc-chat-name">小埃</span>
                     <span class="dc-chat-badge">${esc(section.querySelector('.dc-chat-badge')?.textContent || '')}</span>
                 </div>
                 <div class="dc-export-meta"><b>${esc(title)}</b><span>${esc(t('exported', { time }))}</span></div>

@@ -19,10 +19,10 @@
         defaultUrl: window.location.origin,
         form: {
             name: 'dragonclaw',
-            nameZh: '龙爪平台',
+            nameZh: '埃及代表处工作台',
             nameEn: 'dragonclaw',
-            descZh: '龙爪自动化工具平台快捷入口',
-            descEn: 'Dragon Claw Platform',
+            descZh: '埃及代表处工作台快捷入口',
+            descEn: 'CS Egypt Workbench Platform',
             type: 1,
             scopes: ['user', 'group'],
             url: window.location.origin
@@ -67,10 +67,10 @@
         if (presetType === 'dragonclaw') {
             state.form = {
                 name: 'dragonclaw',
-                nameZh: '龙爪平台',
+                nameZh: '埃及代表处工作台',
                 nameEn: 'dragonclaw',
-                descZh: '一键呼出龙爪自动化工具平台',
-                descEn: 'Dragon Claw Platform',
+                descZh: '一键呼出埃及代表处工作台',
+                descEn: 'CS Egypt Workbench Platform',
                 type: 1,
                 scopes: ['user', 'group'],
                 url: state.defaultUrl || window.location.origin
@@ -78,10 +78,10 @@
         } else if (presetType === 'query') {
             state.form = {
                 name: 'dc_query',
-                nameZh: '龙爪智能查询',
+                nameZh: '小埃智能查询',
                 nameEn: 'dc_query',
                 descZh: '输入 /dc_query 自动化查询与待办',
-                descEn: 'Dragon Claw Local Query',
+                descEn: 'CS Egypt Workbench Local Query',
                 type: 3,
                 scopes: ['user', 'group'],
                 url: ''
@@ -305,7 +305,7 @@
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
                     <span style="font-size:13px;font-weight:800;color:var(--v2-ink, #0f172a);">🚀 ${esc(L('发布新斜杠命令', 'Publish New Slash Command'))}</span>
                     <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                        <button type="button" class="nch-btn" data-action="preset-dragonclaw" style="font-size:11px;height:26px;">🌟 ${esc(L('填入龙爪平台一键直达 (Type 1)', 'Preset: Dragon Claw (Type 1)'))}</button>
+                        <button type="button" class="nch-btn" data-action="preset-dragonclaw" style="font-size:11px;height:26px;">🌟 ${esc(L('填入埃及代表处工作台一键直达 (Type 1)', 'Preset: CS Egypt Workbench (Type 1)'))}</button>
                         <button type="button" class="nch-btn" data-action="preset-query" style="font-size:11px;height:26px;">⚡ ${esc(L('填入本地智能查询 (Type 3)', 'Preset: Local Query (Type 3)'))}</button>
                     </div>
                 </div>
@@ -318,7 +318,7 @@
                     </div>
                     <div class="nch-field">
                         <span>${esc(L('中文显示名称', 'Chinese Name'))} *</span>
-                        <input type="text" data-field="nameZh" value="${esc(form.nameZh)}" placeholder="如 龙爪平台" />
+                        <input type="text" data-field="nameZh" value="${esc(form.nameZh)}" placeholder="如 埃及代表处工作台" />
                     </div>
                     <div class="nch-field">
                         <span>${esc(L('命令类型', 'Command Type'))} *</span>
@@ -341,7 +341,7 @@
                     </div>
                     <div class="nch-field nch-wide" style="grid-column:1/-1;">
                         <span>${esc(L('中文描述', 'Description'))}</span>
-                        <input type="text" data-field="descZh" value="${esc(form.descZh)}" placeholder="如 龙爪自动化工具平台快捷入口" />
+                        <input type="text" data-field="descZh" value="${esc(form.descZh)}" placeholder="如 埃及代表处工作台快捷入口" />
                     </div>
                     ${isTypeWeb ? `
                     <div class="nch-field nch-wide" style="grid-column:1/-1;">

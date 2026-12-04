@@ -1053,12 +1053,12 @@
 
     const AI_TEXT = {
         zh: {
-            open: '打开Dragon Claw智能体', title: 'Dragon Claw智能体', titleCompact: 'Dragon Claw', subtitle: '项目知识 · 数据分析 · 运营建议', subtitleCompact: '知识 · 数据 · 运营',
+            open: '打开小埃', title: '小埃', titleCompact: '小埃', subtitle: '项目知识 · 数据分析 · 运营建议', subtitleCompact: '知识 · 数据 · 运营',
             alertKicker: '主动 KPI 提醒', alertTaskKicker: '近 7 天临期任务', alertHint: '点击打开助手继续追问', alertClose: '关闭提醒', alertAi: 'AI 深度分析', alertAiCaption: '深度分析结果', alertSnoozeToday: '今天不再提醒', alertCopy: '复制', alertCopied: '已复制',
             graph: '知识与指标图谱', history: '历史问答', archive: '查看归档会话', graphTheme: '切换图谱深色主题', lightTheme: '切换明亮主题', expand: '放大窗口', restore: '恢复默认大小',
             fullscreen: '全屏聊天', exitFullscreen: '退出全屏', close: '关闭', send: '发送消息', stop: '停止生成',
-            welcome: '👋 正在读取当前页面，准备为你概括内容…', thinking: 'Dragon Claw 正在思考...',
-            placeholder: '向 Dragon Claw 提问有关本页面的内容...', graphLoadFailed: '知识图谱组件加载失败',
+            welcome: '👋 正在读取当前页面，准备为你概括内容…', thinking: '小埃正在思考...',
+            placeholder: '向小埃提问有关本页面的内容...', graphLoadFailed: '知识图谱组件加载失败',
             historyLoading: '正在加载历史问答...', historyEmpty: '暂无历史问答', unnamed: '未命名对话',
             messages: '条', historyFailed: '历史问答加载失败：', historyRestoreFailed: '历史问答恢复失败：',
             archiveTitle: '归档会话', archiveSubtitle: '跨页面查看、搜索和恢复历史对话', archiveSearch: '搜索页面、路径或对话内容…',
@@ -1074,12 +1074,12 @@
             current: '本次', total: '累计', approxCost: n => `(约${n}毛)`, totalCost: n => `(总计${n}毛)`
         },
         en: {
-            open: 'Open Dragon Claw Agent', title: 'Dragon Claw Agent', titleCompact: 'Dragon Claw', subtitle: 'Project knowledge · Data analysis · Operations', subtitleCompact: 'Knowledge · Data · Ops',
+            open: 'Open Nile', title: 'Nile', titleCompact: 'Nile', subtitle: 'Project knowledge · Data analysis · Operations', subtitleCompact: 'Knowledge · Data · Ops',
             alertKicker: 'Proactive KPI alert', alertTaskKicker: 'Tasks due in 7 days', alertHint: 'Click to open the assistant and follow up', alertClose: 'Dismiss alert', alertAi: 'AI Deep Analysis', alertAiCaption: 'Deep Analysis', alertSnoozeToday: 'Mute today', alertCopy: 'Copy', alertCopied: 'Copied',
             graph: 'Knowledge & Metrics Graph', history: 'Chat history', archive: 'View archived chats', graphTheme: 'Switch to graph dark theme', lightTheme: 'Switch to light theme', expand: 'Expand window', restore: 'Restore default size',
             fullscreen: 'Full-screen chat', exitFullscreen: 'Exit full screen', close: 'Close', send: 'Send message', stop: 'Stop generating',
-            welcome: '👋 Reading the current page to prepare a brief overview…', thinking: 'Dragon Claw is thinking...',
-            placeholder: 'Ask Dragon Claw about this page or the project...', graphLoadFailed: 'Failed to load the knowledge graph',
+            welcome: '👋 Reading the current page to prepare a brief overview…', thinking: 'Nile is thinking...',
+            placeholder: 'Ask Nile about this page or the project...', graphLoadFailed: 'Failed to load the knowledge graph',
             historyLoading: 'Loading chat history…', historyEmpty: 'No chat history yet', unnamed: 'Untitled conversation',
             messages: 'messages', historyFailed: 'Failed to load chat history: ', historyRestoreFailed: 'Failed to restore chat history: ',
             archiveTitle: 'Archived chats', archiveSubtitle: 'Browse, search, and restore conversations across pages', archiveSearch: 'Search pages, paths, or messages…',
@@ -1109,10 +1109,10 @@
     fab.className = 'ai-fab';
     fab.setAttribute('role', 'button');
     fab.setAttribute('tabindex', '0');
-    fab.setAttribute('aria-label', '打开Dragon Claw智能体');
+    fab.setAttribute('aria-label', '打开小埃');
     fab.setAttribute('aria-expanded', 'false');
-    fab.setAttribute('title', 'Dragon Claw智能体');
-    fab.innerHTML = '<span class="ai-fab-orb" aria-hidden="true"><img class="ai-fab-avatar" src="/assets/logo.png" alt="" draggable="false"><span class="ai-fab-dot"></span></span><span class="ai-fab-label">Dragon Claw</span>';
+    fab.setAttribute('title', '小埃');
+    fab.innerHTML = '<span class="ai-fab-orb" aria-hidden="true"><img class="ai-fab-avatar" src="/assets/logo.png" alt="" draggable="false"><span class="ai-fab-dot"></span></span><span class="ai-fab-label">Nile</span>';
     document.body.appendChild(fab);
 
     const proactiveAlert = document.createElement('div');
@@ -1131,9 +1131,9 @@
     panel.innerHTML = `
         <div class="ai-header">
             <div class="ai-brand">
-                <div class="ai-brand-mark" aria-hidden="true"><img src="/assets/logo.png" alt="Dragon Claw"></div>
+                <div class="ai-brand-mark" aria-hidden="true"><img src="/assets/logo.png" alt="小埃"></div>
                 <div class="ai-brand-copy">
-                    <div class="ai-brand-title"><span class="ai-brand-title-full">Dragon Claw智能体</span><span class="ai-brand-title-compact">Dragon Claw</span></div>
+                    <div class="ai-brand-title"><span class="ai-brand-title-full">小埃</span><span class="ai-brand-title-compact">小埃</span></div>
                     <div class="ai-brand-subtitle"><span class="ai-brand-subtitle-full">项目知识 · 数据分析 · 运营建议</span><span class="ai-brand-subtitle-compact">知识 · 数据 · 运营</span></div>
                 </div>
             </div>
@@ -1163,12 +1163,12 @@
         </div>
         <div class="ai-history-panel" id="aiHistoryPanel"></div>
         <div class="ai-chat-body" id="aiChatBody">
-            <div class="ai-msg ai" id="aiInitialMessage">👋 你好！我是您的专属智能体 Dragon Claw，正在为您加载页面上下文...</div>
-            <div class="ai-typing" id="aiTyping">Dragon Claw 正在思考...</div>
+            <div class="ai-msg ai" id="aiInitialMessage">👋 你好！我是您的专属智能体小埃，正在为您加载页面上下文...</div>
+            <div class="ai-typing" id="aiTyping">小埃正在思考...</div>
         </div>
         <div class="ai-suggestions" id="aiSuggestions"></div>
         <div class="ai-input-area">
-            <input type="text" class="ai-input" id="aiInput" placeholder="向 Dragon Claw 提问有关本页面的内容...">
+            <input type="text" class="ai-input" id="aiInput" placeholder="向小埃提问有关本页面的内容...">
             <button class="ai-send-btn" id="aiSendBtn" type="button">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
             </button>

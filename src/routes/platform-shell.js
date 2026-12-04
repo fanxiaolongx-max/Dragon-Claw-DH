@@ -12,9 +12,9 @@ import { listScripts as listUivScripts, uivScriptOrigin, uivSiteLabel } from '..
 import { platformSummary, trackToolOpen } from '../services/platform-metrics-service.js';
 
 const DEFAULT_IDENTITY = {
-    platformName: 'Dragon Claw',
-    platformNameZh: 'Dragon Claw',
-    platformNameEn: 'Dragon Claw',
+    platformName: '埃及代表处工作台',
+    platformNameZh: '埃及代表处工作台',
+    platformNameEn: 'CS Egypt Workbench',
     platformSubtitle: '工具与知识中心',
     platformSubtitleEn: 'Tools & Knowledge Center',
     platformSlogan: '“认真做好每一个工具。”',
@@ -185,14 +185,18 @@ function defaultNavSettings() {
     };
 }
 
+// 旧品牌名（保存过的默认值）视为未设置，换成当前默认品牌
+const LEGACY_PLATFORM_NAME = /^dragon ?claw$/i;
+const brandName = (value, fallback) => typeof value === 'string' && value.trim() && !LEGACY_PLATFORM_NAME.test(value.trim()) ? value.trim() : fallback;
+
 function normalizeNavSettings(raw) {
     const base = defaultNavSettings();
     if (!raw || typeof raw !== 'object') return base;
     return {
         ...base,
-        platformName: typeof raw.platformName === 'string' && raw.platformName.trim() ? raw.platformName.trim() : base.platformName,
-        platformNameZh: typeof raw.platformNameZh === 'string' && raw.platformNameZh.trim() ? raw.platformNameZh.trim() : base.platformNameZh,
-        platformNameEn: typeof raw.platformNameEn === 'string' && raw.platformNameEn.trim() ? raw.platformNameEn.trim() : base.platformNameEn,
+        platformName: brandName(raw.platformName, base.platformName),
+        platformNameZh: brandName(raw.platformNameZh, base.platformNameZh),
+        platformNameEn: brandName(raw.platformNameEn, base.platformNameEn),
         platformSubtitle: typeof raw.platformSubtitle === 'string' && raw.platformSubtitle.trim() ? raw.platformSubtitle.trim() : base.platformSubtitle,
         platformSubtitleEn: typeof raw.platformSubtitleEn === 'string' && raw.platformSubtitleEn.trim() ? raw.platformSubtitleEn.trim() : base.platformSubtitleEn,
         platformSlogan: typeof raw.platformSlogan === 'string' && raw.platformSlogan.trim() ? raw.platformSlogan.trim() : base.platformSlogan,
@@ -268,7 +272,7 @@ export async function platformShellRoutes(fastify) {
     fastify.get('/api/app-version', async (_req, reply) => {
         reply.header('Cache-Control', 'no-store');
         return {
-            name: config.appName || 'Dragon Claw Digital Human',
+            name: config.appName || 'CS Egypt Workbench',
             version: config.appVersion || '1.0.0',
             build: { version: config.appVersion || '1.0.0', mode: 'digital-human-web' },
         };

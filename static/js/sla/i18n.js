@@ -4,7 +4,7 @@
 (function () {
     const dictionaries = {
         'zh-CN': {
-            'sla.title': 'Task SLA 风险监控台 - Dragon Claw',
+            'sla.title': 'Task SLA 风险监控台 - 埃及代表处工作台',
             'sla.dialog.notice': '提示',
             'sla.dialog.error': '操作失败',
             'sla.dialog.done': '完成',
@@ -413,7 +413,7 @@
             'sla.category.saveFail': '保存失败: {message}'
         },
         'en-US': {
-            'sla.title': 'Task SLA Risk Monitor - Dragon Claw',
+            'sla.title': 'Task SLA Risk Monitor - CS Egypt Workbench',
             'sla.dialog.notice': 'Notice',
             'sla.dialog.error': 'Operation failed',
             'sla.dialog.done': 'Done',

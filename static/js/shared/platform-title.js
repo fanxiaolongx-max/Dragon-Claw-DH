@@ -16,8 +16,9 @@
         const clean = value => typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 80) : '';
         let name = clean(language === 'en-US' ? identity?.platformNameEn : identity?.platformNameZh)
             || clean(identity?.platformName) || clean(legacyName);
-        if (['图特工具平台', 'Thoth Platform', 'Dragon 工具平台', 'Dragon Platform', 'Tools Platform', 'DragonClaw'].includes(name)) {
-            name = 'Dragon Claw';
+        if (/^dragon ?claw$/i.test(name)) name = ''; // 旧品牌名：用当前默认品牌
+        if (!name || ['图特工具平台', 'Thoth Platform', 'Dragon 工具平台', 'Dragon Platform', 'Tools Platform', 'DragonClaw'].includes(name)) {
+            name = language === 'en-US' ? 'CS Egypt Workbench' : '埃及代表处工作台';
         }
         const pageName = (language === 'en-US' ? title.dataset.platformPageTitleEn : title.dataset.platformPageTitle)
             || title.dataset.platformPageTitle;

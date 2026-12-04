@@ -92,7 +92,7 @@
     const TEXT = {
         'zh-CN': {
             discover: '发现应用', newChat: '新建对话', channels: '频道会话', skills: '技能·插件·工具', schedule: '定时任务', library: '资料库',
-            opsDrafts: '运维待办', more: '更多', heroTitle: 'Dragon Claw，让想法落地', modeChat: '对话', modeTools: '工具', alerts: '告警台', settings: '全局设置',
+            opsDrafts: '运维待办', more: '更多', heroTitle: '埃及代表处工作台，让想法落地', modeChat: '对话', modeTools: '工具', alerts: '告警台', settings: '全局设置',
             skillList: '技能 Skill', plugins: '插件与脚本', market: '工具市场', importTool: '导入工具', compare: '内置工具比对', links: '友情链接',
             searchApps: '搜索应用，支持拼音，如 hykq', recommended: '推荐', all: '全部', recent: '最近使用', popular: '常用推荐', results: '搜索结果',
             noApps: '没有找到“{q}”，试试拼音首字母', appCount: '共 {n} 个应用', found: '找到 {n} 个', open: '进入',
@@ -107,7 +107,7 @@
             messages: '消息中心', scan: '扫码使用', appearance: '外观', wide: '宽屏模式', light: '浅色', dark: '深色', version: '版本', service: '服务', checkUpdate: '检查更新',
             clearAll: '全部清除', markAllRead: '全部已读', filterAll: '全部', filterUnread: '未读', filterWarn: '警告', noMessages: '暂无消息', loadFailed: '读取失败：{e}',
             view: '查看', markRead: '标为已读', today: '今天', yesterday: '昨天', scanWeixin: '微信助理', scanWelink: 'WeLink 本人',
-            scanHintWeixin: '用微信扫码，接入微信助理与推送', scanHintWelink: '用 WeLink 扫码，以本人身份与 Dragon Claw 协同办公',
+            scanHintWeixin: '用微信扫码，接入微信助理与推送', scanHintWelink: '用 WeLink 扫码，以本人身份与小埃协同办公',
             scanConnecting: '正在连接 WeLink PC…', scanConnectingWeixin: '正在生成微信登录二维码…',
             scanWaitWeLink: '请使用手机 WeLink 扫码登录', scanWaitWeixin: '请使用手机微信扫码并确认',
             scanLoggedInWelink: '已登录 WeLink 个人身份', scanConnectedWeixin: '微信助理已连接',
@@ -126,7 +126,7 @@
         },
         'en-US': {
             discover: 'Discover', newChat: 'New chat', channels: 'Channels', skills: 'Skills · plugins', schedule: 'Scheduled', library: 'Library',
-            opsDrafts: 'Ops drafts', more: 'More', heroTitle: 'Dragon Claw, from idea to done', modeChat: 'Chat', modeTools: 'Tools', alerts: 'Alerts', settings: 'Settings',
+            opsDrafts: 'Ops drafts', more: 'More', heroTitle: 'CS Egypt Workbench, from idea to done', modeChat: 'Chat', modeTools: 'Tools', alerts: 'Alerts', settings: 'Settings',
             skillList: 'Skills', plugins: 'Plugins and scripts', market: 'Tool market', importTool: 'Import tool', compare: 'Compare built-ins', links: 'Links',
             sharedWithAll: 'Shared with all', unsharedOnly: 'Not shared',
             searchApps: 'Search apps, pinyin works too', recommended: 'For you', all: 'All', recent: 'Recent', popular: 'Popular', results: 'Results',
@@ -142,7 +142,7 @@
             messages: 'Messages', scan: 'Scan to use', appearance: 'Appearance', wide: 'Wide layout', light: 'Light', dark: 'Dark', version: 'Version', service: 'Service', checkUpdate: 'Check for updates',
             clearAll: 'Clear all', markAllRead: 'Mark all read', filterAll: 'All', filterUnread: 'Unread', filterWarn: 'Warnings', noMessages: 'No messages', loadFailed: 'Could not load: {e}',
             view: 'View', markRead: 'Mark read', today: 'Today', yesterday: 'Yesterday', scanWeixin: 'WeChat Bot', scanWelink: 'WeLink (Me)',
-            scanHintWeixin: 'Scan with WeChat to connect the assistant and proactive push', scanHintWelink: 'Scan with WeLink to work with Dragon Claw as you',
+            scanHintWeixin: 'Scan with WeChat to connect the assistant and proactive push', scanHintWelink: 'Scan with WeLink to work with Nile as you',
             scanConnecting: 'Connecting to WeLink PC…', scanConnectingWeixin: 'Generating WeChat QR code…',
             scanWaitWeLink: 'Scan with WeLink mobile to sign in', scanWaitWeixin: 'Scan with WeChat mobile and confirm',
             scanLoggedInWelink: 'Signed in to personal WeLink', scanConnectedWeixin: 'WeChat assistant connected',
@@ -835,7 +835,7 @@
                 triedLogo = true;
                 img.src = '/assets/logo.png';
             } else {
-                container.textContent = Array.from(name || 'Dragon Claw')[0].toUpperCase();
+                container.textContent = Array.from(name || '埃')[0].toUpperCase();
             }
         });
         container.replaceChildren(img);
@@ -1384,7 +1384,7 @@
                 <div class="v2-scan-connected-icon">🤖</div>
                 <div class="v2-scan-connected-title">${esc(t('scanConnectedWelinkBot', 'WeLink 助理已对接'))}</div>
                 <div class="v2-scan-connected-account">${esc(info.name || wb.status.channelName || 'GDEClaw')} · ${esc(state)}</div>
-                <div class="v2-scan-connected-meta">${esc(info.desc || '手机 WeLink 中的助理消息由 Dragon Claw 协同回复，可用于主动推送')}</div>
+                <div class="v2-scan-connected-meta">${esc(info.desc || '手机 WeLink 中的助理消息由小埃协同回复，可用于主动推送')}</div>
                 <div class="v2-scan-actions">
                     <button type="button" class="v2-pop-item" data-scan-action="relogin-welinkbot">${esc(t('scanRelogin', '重新扫码'))}</button>
                     ${settingsBtn}
@@ -1459,7 +1459,7 @@
                 body = `<div class="v2-scan-connected">
                     <div class="v2-scan-connected-icon">🔒</div>
                     <div class="v2-scan-connected-title">仅系统管理员可用</div>
-                    <div class="v2-scan-connected-meta">WeLink 个人身份在当前机器以管理员身份登录后，Dragon Claw 可代为智能办公。</div>
+                    <div class="v2-scan-connected-meta">WeLink 个人身份在当前机器以管理员身份登录后，小埃可代为智能办公。</div>
                     <div class="v2-scan-actions">
                         <button type="button" class="v2-pop-item" data-scan-action="open-channel-settings">${esc(t('scanChannelSettings', '频道设置'))}</button>
                     </div>
@@ -1493,7 +1493,7 @@
                     <div class="v2-scan-connected-icon">👤</div>
                     <div class="v2-scan-connected-title">${esc(t('scanLoggedInWelink', '已登录 WeLink 个人身份'))}</div>
                     <div class="v2-scan-connected-account">${esc(w.status.auth.uid || '当前会话有效')}</div>
-                    <div class="v2-scan-connected-meta">Dragon Claw 已获授权，可通过 @welink-office 以你的身份协同办公（查联系人、日程、邮件等）</div>
+                    <div class="v2-scan-connected-meta">小埃已获授权，可通过 @welink-office 以你的身份协同办公（查联系人、日程、邮件等）</div>
                     <div class="v2-scan-actions">
                         <button type="button" class="v2-pop-item" data-scan-action="relogin-welink">${esc(t('scanRelogin', '重新扫码'))}</button>
                         <button type="button" class="v2-pop-item" data-scan-action="logout-welink">${esc(t('scanLogout', '退出登录'))}</button>
@@ -1511,7 +1511,7 @@
                 body = `<div class="v2-scan-qr-content">
                     ${renderScanQrBox(qrImage || '<span class="v2-scan-loading"></span>')}
                     <div class="v2-scan-hint-lead">${esc(t('scanWaitWeLink', '请使用手机 WeLink 扫码登录'))}</div>
-                    <div class="v2-scan-hint-sub">确认后凭据安全缓存在本机，供 Dragon Claw 协同办公</div>
+                    <div class="v2-scan-hint-sub">确认后凭据安全缓存在本机，供小埃协同办公</div>
                     <div class="v2-scan-status-pill ${isPulse ? 'is-pulsing' : ''}">
                         <span class="v2-scan-dot"></span>
                         <span>${esc(w.login.statusText || '等待扫码…')}</span>
@@ -1561,7 +1561,7 @@
                     <div class="v2-scan-connected-icon">💬</div>
                     <div class="v2-scan-connected-title">${esc(t('scanConnectedWeixin', '微信助理已连接'))}</div>
                     <div class="v2-scan-connected-account">Bot: ${esc(wx.status.bot?.id || wx.status.bot?.ownerUserId || '在线')}</div>
-                    <div class="v2-scan-connected-meta">微信助理在线运行，可接收微信消息并由 Dragon Claw 协同回复与推送</div>
+                    <div class="v2-scan-connected-meta">微信助理在线运行，可接收微信消息并由小埃协同回复与推送</div>
                     <div class="v2-scan-actions">
                         <button type="button" class="v2-pop-item" data-scan-action="relogin-weixin">${esc(t('scanRelogin', '重新扫码'))}</button>
                         <button type="button" class="v2-pop-item" data-scan-action="open-channel-settings">${esc(t('scanChannelSettings', '频道设置'))}</button>
@@ -2347,7 +2347,7 @@
         if (!name) return;
         const active = document.querySelector('#homeChatList .home-chat-item.is-active .home-chat-title, #homeWelinkList .home-chat-item.is-active .home-chat-title, .desktop-agent-list .is-active [class*="title"], #homeChatList .is-active [class*="title"]');
         const channel = activeChatSource();
-        const fallback = isChannelSource(channel) ? (channel === 'weixin' ? t('scanWeixin') : 'WeLink') : 'Dragon Claw';
+        const fallback = isChannelSource(channel) ? (channel === 'weixin' ? t('scanWeixin') : 'WeLink') : '小埃';
         const title = active?.textContent.trim() || fallback;
         if (name.textContent !== title) name.textContent = title;
     }

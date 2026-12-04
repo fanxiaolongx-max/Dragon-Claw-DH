@@ -251,7 +251,7 @@ function getNavSettingsSubtitle() {
     if (navState.settingsTab === 'accounts') return navLocaleText('管理基座登录用户的超级管理员与团队管理员角色，并查看敏感操作审计日志。仅超级管理员可见。', 'Assign Super admin and Team admin roles for Base SSO users and review audit logs. Super Admins only.');
     if (navState.settingsTab === 'security') return navT('nav.set.sub.security');
     if (navState.settingsTab === 'ai') return navT('nav.set.sub.ai');
-    if (navState.settingsTab === 'agentTools') return navLocaleText('Dragon Claw 的 MCP 服务与工具清单：哪些工具常驻、哪些按需加载、占多少上下文、被调用了多少次。', 'Dragon Claw MCP servers and tool catalog: what is always loaded, what loads on demand, context cost and call counts.');
+    if (navState.settingsTab === 'agentTools') return navLocaleText('小埃的 MCP 服务与工具清单：哪些工具常驻、哪些按需加载、占多少上下文、被调用了多少次。', 'Nile MCP servers and tool catalog: what is always loaded, what loads on demand, context cost and call counts.');
     if (navState.settingsTab === 'vault') return navLocaleText('只属于你的 API 密钥与 Secret：加密保存，查看明文会记入审计日志。', 'Your own API keys and secrets: stored encrypted; viewing one is recorded in the audit log.');
     if (navState.settingsTab === 'desktopAgents') return navLocaleText('连接本机原生桌面会话，同步最近对话并在 Web 继续交流。', 'Sync recent native desktop sessions and continue them from the Web.');
     if (navState.settingsTab === 'channels') return navT('nav.set.sub.channels');

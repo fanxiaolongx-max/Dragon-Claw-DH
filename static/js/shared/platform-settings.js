@@ -370,15 +370,15 @@ async function renderLogoSettings(content) {
                 <h3>✏️ ${text('平台标识与名称设定', 'Platform identity & names')}</h3>
                 <p>${text('支持配置中英文主名称、副标题与登录页专属标语。在中文界面优先显示中文名称，英文界面自动倒置为主英辅中。保存后自动同步为平台全局默认配置。', 'Configure Chinese and English platform names, subtitle and login slogan. Display order reverses automatically based on current language. Saved values become the system defaults.')}</p>
                 <form onsubmit="event.preventDefault(); savePlatformName()">
-                    <input type="hidden" id="platformNameInput" value="${navEscape(navState.settings.platformName || 'Dragon Claw')}">
+                    <input type="hidden" id="platformNameInput" value="${navEscape(navState.settings.platformName || '埃及代表处工作台')}">
                     <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:14px;margin-top:12px;">
                         <div>
                             <label for="platformNameZhInput" style="display:block;font-size:12.5px;font-weight:600;margin-bottom:6px;">🇨🇳 ${text('主名称 (中文)', 'Main Name (Chinese)')}</label>
-                            <input id="platformNameZhInput" class="nav-settings-input" style="width:100%;box-sizing:border-box" maxlength="80" value="${navEscape(navState.settings.platformNameZh || (/[^\x00-\x7F]/.test(navState.settings.platformName || '') ? navState.settings.platformName : 'Dragon Claw'))}" placeholder="Dragon Claw" autocomplete="off" oninput="document.getElementById('platformNameInput').value = this.value">
+                            <input id="platformNameZhInput" class="nav-settings-input" style="width:100%;box-sizing:border-box" maxlength="80" value="${navEscape(navState.settings.platformNameZh || (/[^\x00-\x7F]/.test(navState.settings.platformName || '') ? navState.settings.platformName : 'CS Egypt Workbench'))}" placeholder="CS Egypt Workbench" autocomplete="off" oninput="document.getElementById('platformNameInput').value = this.value">
                         </div>
                         <div>
                             <label for="platformNameEnInput" style="display:block;font-size:12.5px;font-weight:600;margin-bottom:6px;">🇬🇧 ${text('主名称 (英文)', 'Main Name (English)')}</label>
-                            <input id="platformNameEnInput" class="nav-settings-input" style="width:100%;box-sizing:border-box" maxlength="80" value="${navEscape(navState.settings.platformNameEn || (!/[^\x00-\x7F]/.test(navState.settings.platformName || '') && navState.settings.platformName ? navState.settings.platformName : 'Dragon Claw'))}" placeholder="Dragon Claw" autocomplete="off">
+                            <input id="platformNameEnInput" class="nav-settings-input" style="width:100%;box-sizing:border-box" maxlength="80" value="${navEscape(navState.settings.platformNameEn || (!/[^\x00-\x7F]/.test(navState.settings.platformName || '') && navState.settings.platformName ? navState.settings.platformName : 'CS Egypt Workbench'))}" placeholder="CS Egypt Workbench" autocomplete="off">
                         </div>
                         <div>
                             <label for="platformSubtitleInput" style="display:block;font-size:12.5px;font-weight:600;margin-bottom:6px;">📑 ${text('页面副标题 (中文)', 'Page Subtitle (Chinese)')}</label>
@@ -492,11 +492,11 @@ window.savePlatformName = async function () {
 
     const rawInput = clean(input.value, 80);
     const platformNameZh = zhInput
-        ? (clean(zhInput.value, 80) || rawInput || 'Dragon Claw')
-        : (rawInput || 'Dragon Claw');
+        ? (clean(zhInput.value, 80) || rawInput || '埃及代表处工作台')
+        : (rawInput || 'CS Egypt Workbench');
     const platformNameEn = enInput
-        ? (clean(enInput.value, 80) || navState.settings?.platformNameEn || 'Dragon Claw')
-        : (rawInput || 'Dragon Claw');
+        ? (clean(enInput.value, 80) || navState.settings?.platformNameEn || 'CS Egypt Workbench')
+        : (rawInput || 'CS Egypt Workbench');
     const platformSubtitle = (subInput ? clean(subInput.value, 120) : '') || navState.settings?.platformSubtitle || '埃及 CS 工具与知识中心';
     const platformSubtitleEn = (subEnInput ? clean(subEnInput.value, 120) : '') || navState.settings?.platformSubtitleEn || 'Egypt CS Tools & Knowledge Center';
     const platformSlogan = (sloganInput ? clean(sloganInput.value, 200) : '') || navState.settings?.platformSlogan || '“认真做好每一个工具，让日常工作更省心。”';

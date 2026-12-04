@@ -361,7 +361,7 @@ export function registerCustomToolPages(app, phase2Html) {
         // 内置工具是平台自己的页面：用统一的外壳页打开（不进沙箱）
         if (tool.builtIn) return reply.redirect(`../../custom-tool.html?slug=${encodeURIComponent(tool.slug)}`, 302);
         return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(tool.name)} · Dragon Claw</title>
+<title>${esc(tool.name)} · CS Egypt Workbench</title>
 <style>html,body{height:100%;margin:0}body{display:flex;flex-direction:column;font:14px/1.4 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f6f7f9;color:#1c2430}
 header{display:flex;align-items:center;gap:10px;padding:8px 14px;background:#fff;border-bottom:1px solid #e3e6eb}
 header a{color:#1f6feb;text-decoration:none}header b{font-size:15px}header small{color:#6b7480;margin-left:auto}

@@ -390,7 +390,7 @@ function registerPlatformI18n() {
             'nav.userPrefix': '👤 {user}',
             'nav.logout': '退出',
             'nav.relogin.title': '需要重新登录',
-            'nav.relogin.message': '浏览器里的登录信息已丢失（常见于桌面版地址或端口变化后），设置、Dragon Claw 智能体等功能暂时不可用。',
+            'nav.relogin.message': '浏览器里的登录信息已丢失（常见于桌面版地址或端口变化后），设置、小埃等功能暂时不可用。',
             'nav.relogin.hint': '重新登录一次即可恢复，账号和数据不受影响。',
             'nav.relogin.confirm': '重新登录',
             'nav.relogin.later': '稍后',
@@ -435,7 +435,7 @@ function registerPlatformI18n() {
             'nav.set.sub.logo': '修改平台名称、主图标及桌面应用图标。',
             'nav.set.sub.categories': '修改后会自动保存，并立即影响“更多工具”的分类展示。',
             'nav.set.sub.items': '修改后会自动保存，并立即影响“更多工具”的分组与排序。',
-            'nav.set.sub.ai': '修改后会自动保存，并立即影响 Dragon Claw 智能体配置。',
+            'nav.set.sub.ai': '修改后会自动保存，并立即影响小埃配置。',
             'nav.set.sub.update': '检查、下载并安装桌面客户端更新。',
             'nav.set.sub.backup': '备份与恢复仅作用于当前平台的数据库、附件和自定义工具，不会覆盖其他数据空间。',
             'nav.set.sub.snapshotPublish': '配置当前平台的只读快照推送目标，并查看推送进度与历史日志。',
@@ -624,8 +624,8 @@ function registerPlatformI18n() {
             'nav.ai.deleted': '配置已删除',
             'nav.ai.deleteFail': '删除失败：',
             'nav.ai.noProfile': '未选择 AI 配置',
-            'nav.ai.empty': '正在加载 Dragon Claw 智能体配置...',
-            'nav.ai.help': '这里管理 Dragon Claw 智能体与后台 AI 分析使用的模型方案。支持 Gemini、OpenAI、Anthropic、MiniMax 和 OpenAI 兼容网关；Token 保存于服务端，前端只显示脱敏状态。',
+            'nav.ai.empty': '正在加载小埃配置...',
+            'nav.ai.help': '这里管理小埃与后台 AI 分析使用的模型方案。支持 Gemini、OpenAI、Anthropic、MiniMax 和 OpenAI 兼容网关；Token 保存于服务端，前端只显示脱敏状态。',
             'nav.ai.sourcePrefix': '当前 Token 来源：',
             'nav.ai.srcStored': '设置中心保存的 Token',
             'nav.ai.srcEnv': '供应商环境变量',
@@ -960,7 +960,7 @@ function registerPlatformI18n() {
             'nav.userPrefix': '👤 {user}',
             'nav.logout': 'Logout',
             'nav.relogin.title': 'Please sign in again',
-            'nav.relogin.message': 'The sign-in data stored in this browser is missing (common after the desktop app address or port changes), so Settings and the Dragon Claw agent are unavailable.',
+            'nav.relogin.message': 'The sign-in data stored in this browser is missing (common after the desktop app address or port changes), so Settings and Nile are unavailable.',
             'nav.relogin.hint': 'Sign in once to restore them. Your account and data are not affected.',
             'nav.relogin.confirm': 'Sign in again',
             'nav.relogin.later': 'Later',
@@ -1005,7 +1005,7 @@ function registerPlatformI18n() {
             'nav.set.sub.logo': 'Manage the platform name, logo and desktop app icons.',
             'nav.set.sub.categories': 'Changes are saved automatically and immediately applied to the category display in "More Tools".',
             'nav.set.sub.items': 'Changes are saved automatically and immediately applied to the grouping and ordering in "More Tools".',
-            'nav.set.sub.ai': 'Changes are saved automatically and immediately applied to the Dragon Claw Agent configuration.',
+            'nav.set.sub.ai': 'Changes are saved automatically and immediately applied to Nile's configuration.',
             'nav.set.sub.update': 'Check, download, and install desktop client updates.',
             'nav.set.sub.backup': 'Backup and restore only affect the current platform\'s databases, attachments, and custom tools, without overwriting other data spaces.',
             'nav.set.sub.snapshotPublish': 'Configure this platform’s read-only snapshot destination and review publishing progress and history.',
@@ -1194,8 +1194,8 @@ function registerPlatformI18n() {
             'nav.ai.deleted': 'Profile deleted',
             'nav.ai.deleteFail': 'Failed to delete: ',
             'nav.ai.noProfile': 'No AI profile selected',
-            'nav.ai.empty': 'Loading Dragon Claw Agent configuration...',
-            'nav.ai.help': 'Manage model profiles for the Dragon Claw Agent and background analysis. Supports Gemini, OpenAI, Anthropic, MiniMax, and OpenAI-compatible gateways. Tokens are stored on the server and masked in the UI.',
+            'nav.ai.empty': 'Loading Nile configuration...',
+            'nav.ai.help': 'Manage model profiles for Nile and background analysis. Supports Gemini, OpenAI, Anthropic, MiniMax, and OpenAI-compatible gateways. Tokens are stored on the server and masked in the UI.',
             'nav.ai.sourcePrefix': 'Current Token Source: ',
             'nav.ai.srcStored': 'Stored in Settings',
             'nav.ai.srcEnv': 'Provider Environment Variable',
@@ -1537,17 +1537,18 @@ function normalizeNavSettings(settings = {}) {
         ? val.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max)
         : '';
 
-    const rawName = clean(settings.platformName, 80);
+    const legacyBrand = value => (/^dragon ?claw$/i.test(value) ? '' : value); // 旧品牌名视为未设置
+    const rawName = legacyBrand(clean(settings.platformName, 80));
     const rawHasNonAscii = /[^\x00-\x7F]/.test(rawName);
-    let platformNameZh = clean(settings.platformNameZh, 80);
-    let platformNameEn = clean(settings.platformNameEn, 80);
+    let platformNameZh = legacyBrand(clean(settings.platformNameZh, 80));
+    let platformNameEn = legacyBrand(clean(settings.platformNameEn, 80));
 
     if (platformNameZh && platformNameEn && platformNameZh.toLowerCase() === platformNameEn.toLowerCase() && !/[^\x00-\x7F]/.test(platformNameZh) && (platformNameEn.toLowerCase() === 'thoth platform' || platformNameEn.toLowerCase() === 'tools platform' || platformNameEn.toLowerCase() === 'eg cs hub')) {
-        platformNameZh = 'Dragon Claw';
+        platformNameZh = '埃及代表处工作台';
     }
 
-    platformNameZh = platformNameZh || (rawHasNonAscii ? rawName : 'Dragon Claw');
-    platformNameEn = platformNameEn || (!rawHasNonAscii && rawName ? rawName : 'Dragon Claw');
+    platformNameZh = platformNameZh || (rawHasNonAscii ? rawName : '埃及代表处工作台');
+    platformNameEn = platformNameEn || (!rawHasNonAscii && rawName ? rawName : 'CS Egypt Workbench');
     const platformSubtitle = clean(settings.platformSubtitle, 120) || '埃及 CS 工具与知识中心';
     const platformSubtitleEn = clean(settings.platformSubtitleEn, 120) || 'Egypt CS Tools & Knowledge Center';
     const platformSlogan = clean(settings.platformSlogan, 200) || '“认真做好每一个工具，让日常工作更省心。”';
@@ -1588,7 +1589,7 @@ function applyPlatformTitle() {
     const isEn = typeof window !== 'undefined' && window.ToolsI18n?.getLanguage?.() === 'en-US';
     const mainName = (isEn && navState.settings?.platformNameEn)
         ? navState.settings.platformNameEn
-        : (navState.settings?.platformNameZh || navState.settings?.platformName || 'Dragon Claw');
+        : (navState.settings?.platformNameZh || navState.settings?.platformName || '埃及代表处工作台');
     let next = platformTitleOriginal || '';
     for (const alias of ['Dragon Claw', 'Dragon Platform', 'Tools Platform', 'Dragon 工具平台', 'EG CS HUB', '图特工具平台', 'Thoth Platform']) {
         if (next.includes(alias)) { next = next.split(alias).join(mainName); break; }
@@ -1606,11 +1607,11 @@ function applyPlatformIdentity() {
     let enName = navState.settings?.platformNameEn;
 
     if (zhName && enName && zhName.toLowerCase() === enName.toLowerCase() && !/[^\x00-\x7F]/.test(zhName) && (enName.toLowerCase() === 'thoth platform' || enName.toLowerCase() === 'dragon platform' || enName.toLowerCase() === 'tools platform' || enName.toLowerCase() === 'eg cs hub')) {
-        zhName = 'Dragon Claw';
+        zhName = '埃及代表处工作台';
     }
 
-    zhName = zhName || (rawHasNonAscii ? rawName : (navState.settings?.platformName || 'Dragon Claw'));
-    enName = enName || (!rawHasNonAscii && rawName ? rawName : 'Dragon Claw');
+    zhName = zhName || (rawHasNonAscii ? rawName : (navState.settings?.platformName || '埃及代表处工作台'));
+    enName = enName || (!rawHasNonAscii && rawName ? rawName : 'CS Egypt Workbench');
 
     const zhSub = navState.settings?.platformSubtitle || '埃及 CS 工具与知识中心';
     const enSub = navState.settings?.platformSubtitleEn || 'Egypt CS Tools & Knowledge Center';
@@ -2126,7 +2127,7 @@ async function switchNavTeam(tenantId) {
     }
 }
 if (typeof window !== 'undefined') window.switchNavTeam = switchNavTeam;
-function activeTenantName() { return navState.settings?.platformName || 'Dragon Claw'; }
+function activeTenantName() { return navState.settings?.platformName || '埃及代表处工作台'; }
 
 window.refreshCustomToolNavLinks = loadNavigationData;
 

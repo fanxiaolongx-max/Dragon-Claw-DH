@@ -58,7 +58,7 @@
         const settings = state.data.settings;
         return `<section class="nch-card">
             <h4>📣 ${esc(L('自动化运营', 'Automated operations'))}</h4>
-            <p class="nch-desc">${esc(L('把 WeLink 群、微信联系人设为运营群组，按计划定时推送平台新功能、使用小技巧、小视频与指标看点；群成员 @助手 时按运营人设互动。也可以在首页 Dragon Claw 输入 @ops-group，用对话方式配置、测试、检查与推送。', 'Mark WeLink groups or WeChat contacts as ops groups and push feature tips, videos and metric highlights on a schedule. Members who @mention the assistant get the ops persona. You can also configure everything in Dragon Claw with @ops-group.'))}</p>
+            <p class="nch-desc">${esc(L('把 WeLink 群、微信联系人设为运营群组，按计划定时推送平台新功能、使用小技巧、小视频与指标看点；群成员 @助手 时按运营人设互动。也可以在首页小埃输入 @ops-group，用对话方式配置、测试、检查与推送。', 'Mark WeLink groups or WeChat contacts as ops groups and push feature tips, videos and metric highlights on a schedule. Members who @mention the assistant get the ops persona. You can also configure everything in Nile with @ops-group.'))}</p>
             <div class="nch-grid">
                 <label class="nch-field nch-wide"><span>${esc(L('运营话术规范（所有计划生成内容与运营群互动都遵守）', 'Style guide (used by all plans and ops-group replies)'))}</span><textarea data-ops-field="styleGuide" style="height:120px">${esc(settings.styleGuide)}</textarea></label>
                 <label class="nch-field nch-wide"><span>${esc(L('平台对外访问地址', 'Public platform URL'))}</span><input data-ops-field="publicBaseUrl" value="${esc(settings.publicBaseUrl)}" placeholder="https://tools.example.com"><small>${esc(L('用于生成功能与视频的完整链接；不填时为站内相对路径，手机上无法直接打开。', 'Used to build full links for features and videos.'))}</small></label>

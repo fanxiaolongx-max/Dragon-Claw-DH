@@ -4,7 +4,7 @@
 (function () {
     const dictionaries = {
         'zh-CN': {
-            'uiv.title': 'UIVF12 抓取引擎 v6.6 - Dragon Claw',
+            'uiv.title': 'UIVF12 抓取引擎 v6.6 - 埃及代表处工作台',
             'uiv.description': 'UI.Vision 全能抓取引擎，自动化脚本工程中心，脚本云端仓库管理',
             'uiv.header.title': '🚀 自动化脚本工程中心',
             'uiv.version.loading': 'v加载中',
@@ -490,7 +490,7 @@
             'uiv.analysis.copiedModifiedScript': '修改后脚本已复制'
         },
         'en-US': {
-            'uiv.title': 'UIVF12 Data Capture Engine v6.6 - Dragon Claw',
+            'uiv.title': 'UIVF12 Data Capture Engine v6.6 - CS Egypt Workbench',
             'uiv.description': 'UI.Vision capture engine, automation script center, and cloud script repository.',
             'uiv.header.title': '🚀 Automation Script Center',
             'uiv.version.loading': 'v loading',

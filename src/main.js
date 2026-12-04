@@ -30,7 +30,7 @@ export async function start() {
     pushLog({
         level: 'INFO',
         category: 'BOOT',
-        message: `server started: Dragon Claw Digital Human listening on http://${config.host}:${config.port}`,
+        message: `server started: CS Egypt Workbench listening on http://${config.host}:${config.port}`,
         detail: { memoryMode: config.localDevMemory, appSchema: config.appSchema || null },
     });
     // 未注入基座地址也不是内存模式时，数据接口都不可用，定时任务也就不必轮询

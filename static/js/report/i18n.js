@@ -1,6 +1,6 @@
 (function () {
     const zh = {
-        'report.page.title': '专业报表看板 - Dragon Claw',
+        'report.page.title': '专业报表看板 - 埃及代表处工作台',
         'report.header.title': '📈 报表看板',
         'report.version.loading': 'v加载中',
         'report.version.unmarked': 'v未标记',
@@ -446,7 +446,7 @@
     };
 
     const en = {
-        'report.page.title': 'Report Dashboard - Dragon Claw',
+        'report.page.title': 'Report Dashboard - CS Egypt Workbench',
         'report.header.title': '📈 Report Dashboard',
         'report.version.loading': 'loading',
         'report.version.unmarked': 'unversioned',

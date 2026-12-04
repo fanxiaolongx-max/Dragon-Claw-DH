@@ -28,7 +28,7 @@
                 {
                     id: 'composer',
                     badge: 'AI 工作台',
-                    title: '随时向 Dragon Claw 提问',
+                    title: '随时向小埃提问',
                     desc: '让 AI 查本月未达标指标和临期工单。'
                 },
                 {
@@ -82,7 +82,7 @@
                 {
                     id: 'composer',
                     badge: 'AI Workspace',
-                    title: 'Ask Dragon Claw anything',
+                    title: 'Ask Nile anything',
                     desc: 'Ask AI about this month’s missed targets and deadlines.'
                 },
                 {

@@ -357,7 +357,7 @@ function applyMonthlyReportTitles(value) {
         titleEl.title = t('title_click_hint');
         titleEl.setAttribute('aria-label', t('title_click_hint'));
     }
-    document.title = `${window.currentLang === 'en' ? monthlyReportTitles.en : monthlyReportTitles.zh} - Dragon Claw`;
+    document.title = `${window.currentLang === 'en' ? monthlyReportTitles.en : monthlyReportTitles.zh} - CS Egypt Workbench`;
     renderMonthlyFrontendVersion();
 }
 
@@ -2183,7 +2183,7 @@ function createDailyHtmlBlob(date, dailyData) {
     replaceStandaloneChartWithImage(clone, 'chart-groups');
     clone.insertAdjacentHTML(
         'beforeend',
-        `<div class="standalone-footer">${window.currentLang === 'en' ? 'Generated from the saved Dragon Claw daily snapshot' : '基于 Dragon Claw 当日入库快照生成'} · ${escapeHTML(date)}</div>`
+        `<div class="standalone-footer">${window.currentLang === 'en' ? 'Generated from the saved CS Egypt Workbench daily snapshot' : '基于埃及代表处工作台当日入库快照生成'} · ${escapeHTML(date)}</div>`
     );
 
     const lang = window.currentLang === 'en' ? 'en' : 'zh-CN';

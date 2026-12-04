@@ -28,7 +28,7 @@
     const STATUSES=['all','pinned','group','workspace'],TIMES=['all','today','7','30'];
     let filter={status:'all',time:'all',source:'all'};
     function getSources(){
-        return [{id:'mine',label:'Dragon Claw'},
+        return [{id:'mine',label:'小埃'},
             ...(window.HomeDesktopAgents?.enabledProviders?.()||[]),
             ...(window.HomeWelinkThreads?.channels?.()||[]).map(item=>({id:item.id,label:item.id==='weixin'?L('微信','WeChat'):(item.label||item.id)}))];
     }
