@@ -89,6 +89,7 @@ export async function dbExplorerRoutes(fastify) {
     fastify.register(async (g) => {
         g.addHook('onSend', async (_req, reply, payload) => { reply.header('Cache-Control', 'no-store'); return payload; });
         g.get('/status', async () => dataWatch.status());
+        g.get('/insights', async (req) => dataWatch.longTermInsights({ maxRuns: req.query?.runs }));
         g.get('/settings', async () => dataWatch.getSettings());
         g.put('/settings', async (req) => dataWatch.saveSettings(req.body || {}, actor(req)));
         // 一键体检：check 巡检行数 / collect 收集前 N 行 / all 两样都做；后台执行，进度看 /status

@@ -810,13 +810,22 @@ export async function catalogView() {
             inDictionary: Boolean(d), dictColumns: d?.columns?.length || 0,
             type: r?.type || 'table',
             count: r ? r.count : null, error: r?.error || '',
+            countFallback: Boolean(r?.countFallback), countWarning: r?.countWarning || '',
+            freshnessAt: r?.freshnessAt || '', staleDays: r?.staleDays ?? null,
+            etl: r?.etl || null, partition: r?.partition || null,
             status, anomaly: a || null,
-            sample: s ? { status: s.status, sampled: s.sampled, reason: s.reason, errorKind: s.errorKind, columns: s.columns } : null,
+            sample: s ? {
+                status: s.status, sampled: s.sampled, reason: s.reason, errorKind: s.errorKind, columns: s.columns,
+                clipped: Boolean(s.clipped), sampleOrder: s.sampleOrder || 'default',
+                allNullRatio: s.allNullRatio || 0, sentinelCount: s.sentinelCount || 0,
+                schemaDiff: s.schemaDiff || null,
+            } : null,
             inLive,
             derivedBy: dependents.get(key) || [],
             ...tableOrigin(key, origins, reprocessed),
         };
     });
+    const staleThreshold = Number(settings.staleDays) || 0;
     const categories = {};
     for (const t of tables) {
         const node = categories[t.category] || (categories[t.category] = { name: t.category, total: 0, anomalies: 0, empty: 0, errors: 0, missing: 0, sub: {} });
@@ -841,6 +850,9 @@ export async function catalogView() {
             anomalies: tables.filter((t) => t.status === 'anomaly').length,
             empty: tables.filter((t) => t.status === 'empty').length,
             errors: tables.filter((t) => t.status === 'error').length,
+            stale: staleThreshold > 0 ? tables.filter((t) => (t.count || 0) > 0 && t.staleDays !== null && t.staleDays >= staleThreshold).length : 0,
+            countFallbacks: tables.filter((t) => t.countFallback).length,
+            schemaChanges: tables.filter((t) => t.sample?.schemaDiff).length,
             unchecked: tables.filter((t) => t.status === 'unchecked').length,
             netcare: tables.filter((t) => t.origin === 'netcare').length,
             datafab: tables.filter((t) => t.origin === 'datafab').length,
@@ -853,22 +865,33 @@ export async function catalogView() {
     };
 }
 
-/** 单表详情：字典、字段中英文映射（字典 × 实际字段）、行数趋势、最近一次样例、下游派生表 */
+/** 单表详情：字典、字段中英文映射（字典 × 实际字段）、行数趋势、最近一次样例、下游派生表、ETL 与分区状态 */
 export async function tableDetail(key) {
     const k = normalizeKey(key);
-    const [dict, sample, history, derived] = await Promise.all([
+    const [dict, sample, history, derived, latest] = await Promise.all([
         getRecord(DICT_KIND, dictId(k)).then((r) => r?.payload || null),
         watch.getSample(k).catch(() => null),
         watch.countHistory(k, 30).catch(() => []),
         listDerived(),
+        watch.latestRun({ withPayload: true }).catch(() => null),
     ]);
+    const runRow = (latest?.results || []).find((r) => r.key === k || String(r.key).toLowerCase() === k.toLowerCase()) || null;
     const live = sample?.columns || [];
     const dictCols = new Map((dict?.columns || []).map((c) => [c.name.toLowerCase(), c]));
     const columns = live.map((c) => ({ name: c.name, type: c.type || '', comment: c.comment || '', nameCn: dictCols.get(c.name.toLowerCase())?.nameCn || usefulComment(c.name, c.comment) || '', description: dictCols.get(c.name.toLowerCase())?.description || '', inDictionary: dictCols.has(c.name.toLowerCase()) }));
     // 字典里有、库里已没有的字段也列出来，提醒字典过期
     const liveNames = new Set(live.map((c) => c.name.toLowerCase()));
     for (const c of dict?.columns || []) if (!liveNames.has(c.name.toLowerCase())) columns.push({ name: c.name, type: c.type || '', nameCn: c.nameCn || '', description: c.description || '', inDictionary: true, missingInDb: true });
-    return { key: k, dictionary: dict, columns, sample, history, derivedBy: derived.filter((d) => d.sources.includes(k)).map((d) => ({ id: d.id, name: d.name, nameCn: d.nameCn, status: d.status })) };
+    return {
+        key: k, dictionary: dict, columns, sample, history,
+        etl: runRow?.etl || latest?.etlHealth?.byTable?.[k.toLowerCase()] || null,
+        partition: runRow?.partition || sample?.partition || null,
+        freshnessAt: runRow?.freshnessAt || sample?.quality?.maxDataTime || '',
+        staleDays: runRow?.staleDays ?? null,
+        countFallback: Boolean(runRow?.countFallback),
+        countWarning: runRow?.countWarning || '',
+        derivedBy: derived.filter((d) => d.sources.includes(k)).map((d) => ({ id: d.id, name: d.name, nameCn: d.nameCn, status: d.status })),
+    };
 }
 
 // ── 内置默认数据（src/defaults/data-governance/）：表字典与看板 SQL，服务启动时自动导入 ──

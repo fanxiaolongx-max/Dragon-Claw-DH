@@ -89,11 +89,23 @@ const ageOf = (issue, now) => now - Date.parse(issue.openedAt);
 /** 问题清单 + 统计：解决率、未解决、超期（超过 alertDays 天）、最长未解决 */
 export async function issuesView({ now = Date.now() } = {}) {
     const data = await ensureSynced();
-    const index = await chatTableIndex().catch(() => new Map());
+    const [index, latest] = await Promise.all([
+        chatTableIndex().catch(() => new Map()),
+        watch.latestRun({ withPayload: true }).catch(() => null),
+    ]);
+    const etlByTable = latest?.etlHealth?.byTable || {};
     const limit = data.config.alertDays * DAY;
     const decorate = (i) => {
         const info = index.get(i.key);
-        return { ...i, originLabel: ORIGIN_LABEL[i.origin] || '', kindLabel: ISSUE_KIND[i.kind] || i.kind, boards: info?.boards || [], alternative: info?.alternative || null };
+        const etl = etlByTable[String(i.key || '').toLowerCase()] || null;
+        return {
+            ...i,
+            originLabel: ORIGIN_LABEL[i.origin] || '',
+            kindLabel: ISSUE_KIND[i.kind] || i.kind,
+            boards: info?.boards || [],
+            alternative: info?.alternative || null,
+            etl,
+        };
     };
     const open = Object.values(data.open).map((i) => ({ ...decorate(i), ageMs: ageOf(i, now), overdue: ageOf(i, now) >= limit }))
         .sort((a, b) => b.ageMs - a.ageMs || a.key.localeCompare(b.key));

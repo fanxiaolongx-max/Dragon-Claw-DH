@@ -22,7 +22,7 @@ const visible = () => [...db.entries()].filter(([, t]) => !t.hidden);
 function fakeBusiness(sql) {
     const name = (key) => key.slice(S.length + 1);
     if (/information_schema\.TABLES WHERE TABLE_SCHEMA = DATABASE\(\) ORDER BY/i.test(sql)) {
-        return page(visible().map(([key, t]) => ({ name: name(key), type: t.type, est: t.rows.length, ut: null, comment: t.comment || '' })), sql);
+        return page(visible().map(([key, t]) => ({ name: name(key), type: t.type, est: t.estRows ?? t.rows.length, ut: t.ut ?? null, comment: t.comment || '' })), sql);
     }
     if (/information_schema\.TABLES WHERE TABLE_SCHEMA = DATABASE\(\) AND TABLE_NAME IN/i.test(sql)) {
         return visible().filter(([key]) => sql.includes(`'${name(key)}'`)).map(([key, t]) => ({ n: name(key), r: t.rows.length, u: null, d: t.rows.length * 100 }));
@@ -39,11 +39,21 @@ function fakeBusiness(sql) {
         if (t.error) throw new Error(t.error);
         return [{ c: t.rows.length }];
     }
-    m = /^SELECT \* FROM `(\w+)` LIMIT (\d+)/.exec(sql);
+    m = /^SELECT \* FROM `(\w+)`(?: ORDER BY `(\w+)` DESC)? LIMIT (\d+)/.exec(sql);
     if (m) {
         const t = db.get(`${S}.${m[1]}`);
         if (t.error) throw new Error(t.error);
-        return t.rows.slice(0, Number(m[2]));
+        const rows = m[2]
+            ? [...t.rows].sort((a, b) => String(b[m[2]] ?? '').localeCompare(String(a[m[2]] ?? ''), 'en', { numeric: true }))
+            : t.rows;
+        return rows.slice(0, Number(m[3]));
+    }
+    m = /^SELECT .+ FROM `(ds_\w+|t_df_latest_table_partition)`(?: ORDER BY (\w+) DESC)? LIMIT (\d+)/i.exec(sql);
+    if (m) {
+        const t = db.get(`${S}.${m[1]}`);
+        if (!t) return [];
+        const rows = m[2] ? [...t.rows].sort((a, b) => Number(b[m[2]] || 0) - Number(a[m[2]] || 0)) : t.rows;
+        return rows.slice(0, Number(m[3]));
     }
     if (/^SELECT id, region FROM tickets/.test(sql)) return page(db.get(`${S}.tickets`).rows.map(({ id, region }) => ({ id, region })), sql);
     if (/^(?:SELECT \* FROM \()?WITH `ticket_base` AS \(SELECT id, region FROM tickets\) SELECT region, COUNT\(\*\) AS n FROM ticket_base GROUP BY region/.test(sql) || /FROM tickets GROUP BY region/i.test(sql)) {
@@ -329,4 +339,88 @@ test('数据源问题跟踪：空表 / 库里没有开问题、有数据后自�
     const free = await run('netcare_query', { table: 'redline_personnel' });
     assert.doesNotMatch(free.content, /DATA_SOURCE_ISSUE/, '关掉限制后照常查');
     await issues.saveConfig({ restrictChat: true, alertDays: 3 });
+});
+
+test('巡检增强：大表超时降级估算、ETL 同步与调度逾期联动、双活分区主备、结构漂移、质量画像与长期趋势', async () => {
+    const watch = await import('../src/services/data-watch-service.js');
+
+    // 1. 纯函数验证：结构漂移、样例质量、双活分区主备、长期趋势（持续暴涨 / 活跃转停滞 / 高频抖动）
+    const diff = watch.diffSchema(
+        [{ name: 'id', type: 'int' }, { name: 'old_col', type: 'varchar(20)' }, { name: 'amt', type: 'int' }],
+        [{ name: 'id', type: 'int' }, { name: 'new_col', type: 'text' }, { name: 'amt', type: 'bigint' }],
+    );
+    assert.deepEqual(diff, { added: ['new_col'], removed: ['old_col'], typeChanged: [{ name: 'amt', from: 'int', to: 'bigint' }] });
+
+    const quality = watch.profileSampleQuality(
+        [{ name: 'id', comment: '主键' }, { name: 'empty_a', comment: '' }, { name: 'empty_b', comment: 'empty_b' }, { name: 'status', comment: '状态' }, { name: '_dh_update_time', comment: '' }],
+        [
+            { id: 1, empty_a: null, empty_b: '', status: 'SNULL', _dh_update_time: '2026-12-20 08:00:00' },
+            { id: 2, empty_a: null, empty_b: null, status: 'OK', _dh_update_time: '2026-12-23 10:00:00' },
+        ],
+    );
+    assert.equal(quality.allNullCount, 2);
+    assert.equal(quality.allNullRatio, 40);
+    assert.equal(quality.sentinelCols[0].col, 'status');
+    assert.equal(quality.timeCol, '_dh_update_time');
+    assert.match(quality.maxDataTime, /^2026-12-23/);
+
+    const parts = watch.analyzePartitions([
+        { key: 'rfc_dws_0', name: 'rfc_dws_0', count: 1534833, freshnessAt: '2026-12-22T00:00:00.000Z' },
+        { key: 'rfc_dws_1', name: 'rfc_dws_1', count: 1532781, freshnessAt: '2026-12-23T08:00:00.000Z' },
+    ]);
+    assert.equal(parts.families.length, 1);
+    assert.equal(parts.families[0].dualActive, true);
+    assert.equal(parts.families[0].activeKey, 'rfc_dws_1', '双活分区按最新更新时间选主表');
+    assert.equal(parts.byKey.get('rfc_dws_0').role, 'standby_dual');
+
+    const trends = watch.analyzeGrowthTrends([
+        { finishedAt: '2026-12-18T00:00:00Z', results: [{ key: 'grow_tbl', count: 1000 }, { key: 'freeze_tbl', count: 200 }, { key: 'flap_tbl', count: 500 }] },
+        { finishedAt: '2026-12-19T00:00:00Z', results: [{ key: 'grow_tbl', count: 1500 }, { key: 'freeze_tbl', count: 320 }, { key: 'flap_tbl', count: 0 }] },
+        { finishedAt: '2026-12-20T00:00:00Z', results: [{ key: 'grow_tbl', count: 2100 }, { key: 'freeze_tbl', count: 320 }, { key: 'flap_tbl', count: 510 }] },
+        { finishedAt: '2026-12-21T00:00:00Z', results: [{ key: 'grow_tbl', count: 2800 }, { key: 'freeze_tbl', count: 320 }, { key: 'flap_tbl', count: 120 }] },
+    ]);
+    assert.equal(trends.fastGrowing[0].key, 'grow_tbl');
+    assert.equal(trends.silentFreeze[0].key, 'freeze_tbl');
+    assert.equal(trends.silentFreeze[0].frozenRuns, 3);
+    assert.equal(trends.flapping[0].key, 'flap_tbl');
+
+    // 2. 集成验证：大表 COUNT(*) 超时优雅降级 + ds_* 同步健康联动 + 停更检测 + 最新优先抽样 + insights API
+    table('huge_snap', [{ id: 1, v: 'a' }], { estRows: 8313136, error: 'Query execution was interrupted, query timeout' });
+    table('stale_tbl', [{ id: 1, v: 'old' }], { ut: '2025-01-01 00:00:00' });
+    table('ds_sync_task_config', [{ id: 1, task_name: 'sync_stale', source_table: 'src_stale', target_table: 'stale_tbl', write_mode: 'FULL_UPSERT', enabled: 1 }]);
+    table('ds_task_history', [{ id: 10, task_config_id: 1, task_type: 'TASK_CONFIG', source_table: 'src_stale', target_table: 'stale_tbl', write_mode: 'FULL_UPSERT', status: 'FAILED', rows_synced: 0, source_rows: 100, duration_ms: 500, error_msg: 'Flink job failed', start_time: '2026-12-22 10:00:00', end_time: '2026-12-22 10:00:01' }]);
+    table('ds_schedule_config', [{ id: 1, schedule_name: 'sync_stale', task_config_id: 1, cron_expression: '0 0 2 * * ?', enabled: 1, last_run_time: '2026-12-08 02:00:00', next_run_time: '2026-12-09 02:00:00' }]);
+    table('ds_orchestration_run', [{ id: 5, orchestration_id: 1, trigger_type: 'SCHEDULE', status: 'FAILED', error_msg: 'node failed', start_time: '2026-12-20 03:00:00', end_time: '2026-12-20 03:01:00' }]);
+
+    await watch.saveSettings({ staleDays: 3 }, 'boss');
+    await watch.runCheck({ trigger: 'manual', actor: 'boss' });
+    const latest = await watch.latestRun({ withPayload: true });
+    const huge = latest.results.find((r) => r.key === 'huge_snap');
+    assert.equal(huge.count, 8313136, '大表 COUNT(*) 超时回退 estRows，不再是 null');
+    assert.equal(huge.countFallback, true);
+    assert.equal(latest.etlHealth.stats.failedTasks, 1);
+    assert.equal(latest.etlHealth.stats.overdueSchedules, 1);
+    assert.equal(latest.etlHealth.stats.failedOrchestrations, 1);
+
+    // 抽样最新优先（tickets 有 id 主键，按 id DESC 抽样，最新行排第一）
+    const maxTicketId = Math.max(...db.get(`${S}.tickets`).rows.map((r) => r.id));
+    const col1 = await watch.runCollect({ rows: 2, actor: 'boss' });
+    const sample1 = await watch.getSample('tickets', col1.id);
+    assert.equal(sample1.sampleOrder, 'latest');
+    assert.equal(sample1.rows[0].id, maxTicketId, '主键倒序抽样拿到最新的主键行');
+
+    // 修改 tickets 列结构后再收集，验证自动捕获 Schema Drift
+    db.get(`${S}.tickets`).cols = ['id', 'region', 'status', 'extra_col'];
+    const col2 = await watch.runCollect({ rows: 2, actor: 'boss' });
+    assert.equal(col2.schemaChanges, 1);
+    const sample2 = await watch.getSample('tickets', col2.id);
+    assert.deepEqual(sample2.schemaDiff.added, ['extra_col']);
+
+    const insRes = await app.inject({ method: 'GET', url: '/api/db-explorer/governance/insights' });
+    assert.equal(insRes.statusCode, 200);
+    const ins = JSON.parse(insRes.body);
+    assert.equal(ins.etl.stats.overdueSchedules, 1);
+    assert.equal(ins.countFallbacks[0].key, 'huge_snap');
+    assert.equal(ins.schemaChanges[0].key, 'tickets');
+    assert.ok(ins.staleTables.some((x) => x.key === 'stale_tbl'));
 });

@@ -45,12 +45,13 @@
         clearTimeout(toast.t);
         toast.t = setTimeout(() => { node.hidden = true; }, 3500);
     };
-    const ANOMALY = { emptied: '变空', filled: '从空变有', spike: '突增', drop: '突降', new_table: '新表', removed: '表消失', error: '查询失败' };
+    const ANOMALY = { emptied: '变空', filled: '从空变有', spike: '突增', drop: '突降', new_table: '新表', removed: '表消失', error: '查询失败', stale: '停更', sync_failed: '同步失败', schema_changed: '结构变更' };
     const STATUS = { anomaly: '异常', empty: '空表', error: '查询失败', ok: '正常', unchecked: '未巡检', missing: '库里没有（只在字典里）' };
     const SAMPLE = { ok: '已收样例', empty: '无数据', error: '收集失败', inconsistent: '取样为空' };
+    const PART_ROLE = { active: ['主分区', 'o-part-active'], standby: ['备用分区', 'o-part-standby'], standby_dual: ['双活旧分区', 'o-part-dual'], empty: ['空分区', 'o-part-standby'] };
     const REFRESH = { linked: '源表变化即联动', interval: '按间隔', manual: '只手动' };
 
-    const state = { tab: 'anomalies', status: null, catalog: null, derived: [], category: '', filter: 'all', origin: 'all', dictOnly: false, q: '', poll: 0, shown: false };
+    const state = { tab: 'anomalies', status: null, catalog: null, derived: [], insights: null, category: '', filter: 'all', origin: 'all', dictOnly: false, q: '', poll: 0, shown: false };
     // 表来源标识：NetCare 业务表 / DataFab 表；DataFab 里被看板 SQL 计算引用的再叠「二次加工」
     const ORIGIN = { netcare: ['NetCare', 'NetCare 业务表'], datafab: ['DataFab', 'DataFab 看板表'] };
     const originBadges = (t) => (t ? [
@@ -75,7 +76,7 @@
             el('button', { type: 'button', class: 'gov-issue-strip', id: 'govIssueStrip', hidden: true, onclick: () => setTab('issues') }),
             el('div', { class: 'gov-kpis', id: 'govKpis' }),
             el('div', { class: 'gov-tabs tabs', role: 'tablist' }, [
-                ['anomalies', '本轮异常'], ['issues', '数据源问题'], ['catalog', '表目录与字典'], ['derived', '派生表'], ['collect', '收集结果'], ['runs', '巡检历史'],
+                ['anomalies', '本轮异常'], ['insights', '健康洞察'], ['issues', '数据源问题'], ['catalog', '表目录与字典'], ['derived', '派生表'], ['collect', '收集结果'], ['runs', '巡检历史'],
             ].map(([id, label]) => el('button', { type: 'button', role: 'tab', dataset: { govTab: id }, 'aria-selected': String(state.tab === id), onclick: () => setTab(id) }, label))),
             el('div', { class: 'gov-body card', id: 'govBody' }),
             el('div', { class: 'gov-toast', id: 'govToast', hidden: true, role: 'status' }),
@@ -84,13 +85,14 @@
 
     async function refresh({ catalog = true } = {}) {
         try {
-            const [status, view, derived, issues] = await Promise.all([
+            const [status, view, derived, issues, insights] = await Promise.all([
                 api('/status'),
                 catalog || !state.catalog ? api('/catalog') : Promise.resolve(state.catalog),
                 api('/derived'),
                 api('/issues').catch(() => null),
+                api('/insights').catch(() => null),
             ]);
-            state.status = status; state.catalog = view; state.derived = derived.items || []; state.issues = issues;
+            state.status = status; state.catalog = view; state.derived = derived.items || []; state.issues = issues; state.insights = insights;
         } catch (error) {
             $('#govSub').textContent = `读取失败：${error.message}`;
             return;
@@ -160,7 +162,7 @@
             body.replaceChildren(el('div', { class: 'empty', text: '平台还没有给本应用授权业务数据源（BUSINESS_DATASOURCE_NAME）。授权后这里会自动巡检所有业务表。' }));
             return;
         }
-        ({ anomalies: renderAnomalies, issues: renderIssues, catalog: renderCatalog, derived: renderDerived, collect: renderCollect, runs: renderRuns }[state.tab] || renderAnomalies)(body);
+        ({ anomalies: renderAnomalies, insights: renderInsights, issues: renderIssues, catalog: renderCatalog, derived: renderDerived, collect: renderCollect, runs: renderRuns }[state.tab] || renderAnomalies)(body);
     }
 
     const tableByKey = (key) => state.catalog?.tables.find((t) => t.key === key);
@@ -203,7 +205,8 @@
         const stamp = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())} ${p(now.getHours())}:${p(now.getMinutes())}`;
         const lines = [`【业务库数据源问题提醒】截至 ${stamp}，共 ${v.stats.open} 张表未解决${v.stats.overdue ? `，其中 ${v.stats.overdue} 张已超过 ${v.config.alertDays} 天` : ''}（解决率 ${v.stats.rate ?? 0}%）：`];
         v.open.forEach((i, n) => {
-            lines.push(`${n + 1}. ${i.table}（${[i.originLabel, i.board, i.nameCn].filter(Boolean).join(' · ')}）：${i.kindLabel}，${i.openedAt.slice(0, 10)} 起已 ${span(i.ageMs)}${i.overdue ? '【超期】' : ''}${i.boards.length ? `，影响看板指标 ${i.boards.length} 个` : ''}`);
+            const etlNote = i.etl?.lastError ? `；最近同步失败：${i.etl.lastError.slice(0, 80)}` : i.etl?.schedule?.overdueHours ? `；调度已逾期 ${i.etl.schedule.overdueHours} 小时` : '';
+            lines.push(`${n + 1}. ${i.table}（${[i.originLabel, i.board, i.nameCn].filter(Boolean).join(' · ')}）：${i.kindLabel}，${i.openedAt.slice(0, 10)} 起已 ${span(i.ageMs)}${i.overdue ? '【超期】' : ''}${i.boards.length ? `，影响看板指标 ${i.boards.length} 个` : ''}${etlNote}`);
         });
         lines.push('请协助确认同步任务 / 数据是否已就绪，处理后回复即可，我们这边每轮体检会自动复核。');
         return lines.join('\n');
@@ -247,7 +250,11 @@
         const openRows = v.open.map((i) => el('tr', { class: i.overdue ? 'is-overdue' : '' }, [
             el('td', null, [el('i', { class: `dot ${ISSUE_TONE[i.kind] || 'warn'}` })]),
             el('td', null, [el('div', { class: 'gov-name' }, [el('div', { class: 'gov-key' }, [el('code', { text: i.table, onclick: () => openTable(i.table), style: 'cursor:pointer' }), ...originBadges(i)]), el('span', { text: [i.board, i.nameCn].filter(Boolean).join(' · ') || '—' })])]),
-            el('td', null, [el('span', { class: `gov-chip t-${i.kind === 'empty' ? 'emptied' : 'error'}`, text: i.kindLabel, title: i.detail || '' })]),
+            el('td', null, [
+                el('span', { class: `gov-chip t-${i.kind === 'empty' ? 'emptied' : 'error'}`, text: i.kindLabel, title: i.detail || '' }),
+                i.etl?.lastError ? el('div', { class: 'gov-etl-sub is-bad', text: `同步失败：${i.etl.lastError.slice(0, 60)}`, title: i.etl.lastError }) : null,
+                !i.etl?.lastError && i.etl?.schedule?.overdueHours ? el('div', { class: 'gov-etl-sub is-warn', text: `调度逾期 ${i.etl.schedule.overdueHours}h（上次 ${when(i.etl.schedule.lastRunAt)}）` }) : null,
+            ]),
             el('td', { text: when(i.openedAt) }),
             el('td', { class: 'gov-age' }, [el('b', { text: span(i.ageMs) }), i.overdue ? el('span', { class: 'gov-overdue', text: '超期' }) : null]),
             el('td', { text: i.boards.length ? `${i.boards.length} 个看板指标` : '—', title: i.boards.map((b) => b.title).join('\n') }),
@@ -273,6 +280,178 @@
         ]) : null;
         body.replaceChildren(...[kpis, tools, openTable_, closed].filter(Boolean),
             el('p', { class: 'gov-note', text: `跟踪范围：带 NetCare / DataFab 标识的表。每轮巡检自动复核：查到有数据即记为已解决；开始时间是第一次发现问题的时间。最近同步 ${when(v.syncedAt)}。` }));
+    }
+
+    // ── 健康洞察（ETL 同步、数据新鲜度、长期趋势、轮换分区、结构漂移与质量画像）──
+    function renderInsights(body) {
+        const ins = state.insights;
+        if (!ins || (!ins.lastRunId && !ins.lastCollectionId)) {
+            body.replaceChildren(el('div', { class: 'empty', text: '还没有巡检或收集数据，先点右上角「一键体检」即可生成健康洞察。' }));
+            return;
+        }
+        const sections = [];
+        const section = (title, badge, content) => el('section', { class: 'gov-ins-sec' }, [
+            el('header', { class: 'gov-ins-head' }, [el('h4', { text: title }), badge ? el('span', { class: 'gov-chip', text: badge }) : null]),
+            ...(Array.isArray(content) ? content : [content]),
+        ]);
+
+        // 1. ETL 同步与调度健康（业务库有 ds_* 表时自动出现）
+        if (ins.etl?.available) {
+            const es = ins.etl.stats || {};
+            const pills = el('div', { class: 'gov-reasons' }, [
+                el('span', { class: 'gov-chip', text: `同步任务 ${fmt(es.tasks)}（启用 ${fmt(es.enabledTasks)} / 停用 ${fmt(es.disabledTasks)}）` }),
+                el('span', { class: `gov-chip${es.overdueSchedules ? ' t-error' : ''}`, text: `调度逾期 ${fmt(es.overdueSchedules)} / ${fmt(es.schedules)}` }),
+                el('span', { class: `gov-chip${es.failedTasks ? ' t-error' : ''}`, text: `同步失败 ${fmt(es.failedTasks)}` }),
+                es.mismatchTasks ? el('span', { class: 'gov-chip t-spike', text: `源目行数不一致 ${fmt(es.mismatchTasks)}` }) : null,
+                es.failedOrchestrations ? el('span', { class: 'gov-chip t-error', text: `近期编排失败 ${fmt(es.failedOrchestrations)}` }) : null,
+            ].filter(Boolean));
+            const blocks = [pills];
+            if (ins.etl.overdueSchedules?.length) {
+                const top = ins.etl.overdueSchedules[0];
+                blocks.push(el('div', { class: 'gov-banner is-bad' }, [
+                    el('strong', { text: `检测到 ${ins.etl.overdueSchedules.length} 个启用中的定时同步调度已逾期未触发` }),
+                    el('span', { text: `最久逾期 ${top.overdueHours >= 24 ? `${Math.round(top.overdueHours / 24)} 天` : `${top.overdueHours} 小时`}（如 ${top.name}，上次 ${top.lastRunAt || '—'}，计划下次 ${top.nextRunAt || '—'}）` }),
+                ]));
+                blocks.push(el('details', { class: 'gov-closed' }, [
+                    el('summary', { text: `展开查看 ${ins.etl.overdueSchedules.length} 条逾期调度明细` }),
+                    el('div', { class: 'grid' }, [el('table', null, [
+                        el('thead', null, [el('tr', null, ['调度名称', 'Cron', '上次运行', '原定下次运行', '逾期'].map((h) => el('th', { text: h })))]),
+                        el('tbody', null, ins.etl.overdueSchedules.map((s) => el('tr', null, [
+                            el('td', null, [el('code', { text: s.name })]), el('td', { text: s.cron }),
+                            el('td', { text: s.lastRunAt || '—' }), el('td', { text: s.nextRunAt || '—' }),
+                            el('td', { class: 'num', text: s.overdueHours >= 24 ? `${Math.round(s.overdueHours / 24)} 天` : `${s.overdueHours} 小时` }),
+                        ]))),
+                    ])]),
+                ]));
+            }
+            if (ins.etl.failedTasks?.length) {
+                blocks.push(el('div', { class: 'grid' }, [el('table', null, [
+                    el('thead', null, [el('tr', null, ['目标表', '状态', '最近执行', '报错信息'].map((h) => el('th', { text: h })))]),
+                    el('tbody', null, ins.etl.failedTasks.map((t) => el('tr', { class: 'sev-error', onclick: () => openTable(t.targetTable) }, [
+                        el('td', null, [nameCell(t.targetTable)]),
+                        el('td', null, [el('span', { class: 'gov-chip t-error', text: t.lastStatus })]),
+                        el('td', { text: t.lastRunAt || '—' }),
+                        el('td', { class: 'wrap', text: t.lastError || '—' }),
+                    ]))),
+                ])]));
+            }
+            if (ins.etl.failedOrchestrations?.length) {
+                blocks.push(el('details', { class: 'gov-closed' }, [
+                    el('summary', { text: `近期编排运行失败（${ins.etl.failedOrchestrations.length} 条）` }),
+                    el('div', { class: 'grid' }, [el('table', null, [
+                        el('thead', null, [el('tr', null, ['Run ID', '状态', '开始时间', '失败原因'].map((h) => el('th', { text: h })))]),
+                        el('tbody', null, ins.etl.failedOrchestrations.map((o) => el('tr', null, [
+                            el('td', { text: String(o.id ?? '') }), el('td', { text: o.status }), el('td', { text: o.startTime }), el('td', { class: 'wrap', text: o.error || '—' }),
+                        ]))),
+                    ])]),
+                ]));
+            }
+            sections.push(section('ETL 同步与调度健康（自动联动 ds_* 元数据）', `${fmt(es.tasks)} 个任务`, blocks));
+        }
+
+        // 2. 数据新鲜度停更 & 大表计数降级
+        const freshBlocks = [];
+        if (ins.staleTables?.length) {
+            freshBlocks.push(el('div', { class: 'grid' }, [el('table', null, [
+                el('thead', null, [el('tr', null, ['表', '当前行数', '最近更新时间', '已停更'].map((h) => el('th', { text: h })))]),
+                el('tbody', null, ins.staleTables.map((t) => el('tr', { class: 'sev-warn', onclick: () => openTable(t.key) }, [
+                    el('td', null, [nameCell(t.key)]), el('td', { class: 'num', text: fmt(t.count) }),
+                    el('td', { text: when(t.freshnessAt) }),
+                    el('td', { class: 'num', text: `${t.staleDays} 天` }),
+                ]))),
+            ])]));
+        } else {
+            freshBlocks.push(el('p', { class: 'gov-note', text: `当前没有超过 ${ins.staleThresholdDays} 天未更新的有数据表。` }));
+        }
+        if (ins.countFallbacks?.length) {
+            freshBlocks.push(el('div', { class: 'gov-banner is-warn' }, [
+                el('strong', { text: `${ins.countFallbacks.length} 张超大表精确 COUNT(*) 超时，已自动降级使用估算行数` }),
+                el('span', { text: ins.countFallbacks.map((f) => `${f.key}（≈${fmt(f.count)}）`).join('、') }),
+            ]));
+        }
+        sections.push(section(`数据新鲜度与停更监控（阈值 ≥ ${ins.staleThresholdDays} 天）`, ins.staleTables?.length ? `${ins.staleTables.length} 张停更` : '正常', freshBlocks));
+
+        // 3. 跨轮长期趋势（持续暴涨 / 活跃转停滞 / 高频抖动）
+        const tr = ins.growthTrends || {};
+        const trendCards = [];
+        if (tr.runsAnalyzed < 3) {
+            trendCards.push(el('p', { class: 'gov-note', text: `目前已积累 ${tr.runsAnalyzed || 0} 轮巡检，达到 3 轮后将自动识别「持续暴涨」「活跃转停滞（静默断更）」「高频抖动」三类长期趋势。` }));
+        } else {
+            const miniList = (title, emptyText, items, renderRow) => el('article', { class: 'gov-card' }, [
+                el('header', null, [el('strong', { text: title }), el('span', { class: 'gov-chip', text: `${items.length}` })]),
+                items.length ? el('ul', { class: 'gov-trend-list' }, items.slice(0, 8).map(renderRow)) : el('p', { class: 'gov-meta', text: emptyText }),
+            ]);
+            trendCards.push(el('div', { class: 'gov-cards' }, [
+                miniList('持续增长 / 容量膨胀预警', '无持续异常膨胀的表', tr.fastGrowing || [], (x) => el('li', { onclick: () => openTable(x.key) }, [
+                    el('code', { text: x.key }),
+                    el('span', { text: `+${fmt(x.totalDelta)}${x.growthPct != null ? ` (+${x.growthPct}%)` : ''} · 轮均 +${fmt(x.avgPerRun)}` }),
+                ])),
+                miniList('活跃转停滞（静默断更）', '未发现活跃表突然停滞', tr.silentFreeze || [], (x) => el('li', { onclick: () => openTable(x.key) }, [
+                    el('code', { text: x.key }),
+                    el('span', { text: `连续 ${x.frozenRuns} 轮停在 ${fmt(x.count)} 行${x.frozenSince ? `（自 ${when(x.frozenSince)}）` : ''}` }),
+                ])),
+                miniList('高频抖动 / 非原子清空', '未发现反复清空或大幅震荡的表', tr.flapping || [], (x) => el('li', { onclick: () => openTable(x.key) }, [
+                    el('code', { text: x.key }),
+                    el('span', { text: `方向翻转 ${x.flips} 次${x.zeroHits ? ` · 变空 ${x.zeroHits} 次` : ''}` }),
+                ])),
+            ]));
+        }
+        sections.push(section(`长期行数趋势洞察（最近 ${tr.runsAnalyzed || 0} 轮）`, null, trendCards));
+
+        // 4. 轮换分区主备识别（_0 / _1）
+        if (ins.partitions?.length) {
+            sections.push(section('轮换分区表主备识别（_0 / _1 等）', `${ins.partitions.length} 组分区族`, el('div', { class: 'grid' }, [el('table', null, [
+                el('thead', null, [el('tr', null, ['分区族', '推荐主表', '判定依据', '成员对比'].map((h) => el('th', { text: h })))]),
+                el('tbody', null, ins.partitions.map((f) => el('tr', null, [
+                    el('td', null, [el('code', { text: f.family }), f.dualActive ? el('span', { class: 'gov-chip t-spike', text: '双表有数' }) : null]),
+                    el('td', null, [f.activeKey ? el('code', { text: f.activeKey, style: 'cursor:pointer', onclick: () => openTable(f.activeKey) }) : '—']),
+                    el('td', { text: f.reason || '—' }),
+                    el('td', { class: 'wrap' }, f.members.map((m) => el('span', {
+                        class: `gov-part-pill is-${m.role}`,
+                        onclick: () => openTable(m.key),
+                        text: `${m.key.slice(f.family.length)} (${fmt(m.count)}${m.freshnessAt ? ` · ${m.freshnessAt.slice(5, 10)}` : ''})`,
+                    }))),
+                ]))),
+            ])])));
+        }
+
+        // 5. 表结构漂移与质量体检
+        const qualBlocks = [];
+        if (ins.schemaChanges?.length) {
+            qualBlocks.push(el('div', { class: 'grid' }, [el('table', null, [
+                el('thead', null, [el('tr', null, ['表（结构变更）', '新增列', '删除列', '类型变更'].map((h) => el('th', { text: h })))]),
+                el('tbody', null, ins.schemaChanges.map((s) => el('tr', { class: 'sev-warn', onclick: () => openTable(s.key) }, [
+                    el('td', null, [nameCell(s.key)]),
+                    el('td', { class: 'wrap', text: s.added?.length ? `+${s.added.join('、')}` : '—' }),
+                    el('td', { class: 'wrap', text: s.removed?.length ? `-${s.removed.join('、')}` : '—' }),
+                    el('td', { class: 'wrap', text: s.typeChanged?.length ? s.typeChanged.map((c) => `${c.name}: ${c.from}→${c.to}`).join('；') : '—' }),
+                ]))),
+            ])]));
+        }
+        const q = ins.quality || {};
+        qualBlocks.push(el('div', { class: 'gov-cards' }, [
+            el('article', { class: 'gov-card' }, [
+                el('header', null, [el('strong', { text: '高全空列宽表（样例全空 ≥ 50%）' }), el('span', { class: 'gov-chip', text: `${(q.highNullTables || []).length}` })]),
+                (q.highNullTables || []).length
+                    ? el('ul', { class: 'gov-trend-list' }, q.highNullTables.slice(0, 8).map((x) => el('li', { onclick: () => openTable(x.key) }, [el('code', { text: x.key }), el('span', { text: `${x.allNullCount}/${x.columns} 列全空 (${x.allNullRatio}%)` })])))
+                    : el('p', { class: 'gov-meta', text: '暂未发现全空列超过一半的表' }),
+            ]),
+            el('article', { class: 'gov-card' }, [
+                el('header', null, [el('strong', { text: '含占位脏值（SNULL / -999999 / 源为空）' }), el('span', { class: 'gov-chip', text: `${(q.sentinelTables || []).length}` })]),
+                (q.sentinelTables || []).length
+                    ? el('ul', { class: 'gov-trend-list' }, q.sentinelTables.slice(0, 8).map((x) => el('li', { onclick: () => openTable(x.key) }, [el('code', { text: x.key }), el('span', { text: `${x.sentinelCount} 列含占位值` })])))
+                    : el('p', { class: 'gov-meta', text: '最近样例未命中常见占位脏值' }),
+            ]),
+            el('article', { class: 'gov-card' }, [
+                el('header', null, [el('strong', { text: '超宽表截断（单表样例 > 160KB）' }), el('span', { class: 'gov-chip', text: `${(q.clippedTables || []).length}` })]),
+                (q.clippedTables || []).length
+                    ? el('ul', { class: 'gov-trend-list' }, q.clippedTables.map((x) => el('li', { onclick: () => openTable(x.key) }, [el('code', { text: x.key }), el('span', { text: `${x.columns} 列 · 仅保留 ${x.sampled} 行` })])))
+                    : el('p', { class: 'gov-meta', text: '所有表样例均完整收集' }),
+            ]),
+        ]));
+        sections.push(section('表结构漂移与样例质量体检', ins.schemaChanges?.length ? `${ins.schemaChanges.length} 张结构变更` : null, qualBlocks));
+
+        body.replaceChildren(...sections);
     }
 
     // ── 本轮异常 ──
@@ -306,6 +485,8 @@
             if (state.filter === 'anomaly' && t.status !== 'anomaly') return false;
             if (state.filter === 'empty' && t.status !== 'empty') return false;
             if (state.filter === 'error' && t.status !== 'error') return false;
+            if (state.filter === 'stale' && !((t.count || 0) > 0 && t.staleDays !== null && t.staleDays >= (state.status?.settings?.staleDays || 3))) return false;
+            if (state.filter === 'fallback' && !t.countFallback) return false;
             if (state.filter === 'nodict' && t.inDictionary) return false;
             if (state.filter === 'noname' && t.nameCn) return false;
             if (state.filter === 'derived' && !t.derivedBy.length) return false;
@@ -358,7 +539,7 @@
             ])),
         ]);
         const search = el('input', { type: 'search', placeholder: '搜索英文表名、中文名、英文名、说明', value: state.q, oninput: (e) => { state.q = e.target.value; drawList(); } });
-        const filters = el('div', { class: 'tabs gov-filters' }, [['all', '全部'], ['anomaly', '异常'], ['empty', '空表'], ['error', '查询失败'], ['nodict', '未入字典'], ['noname', '缺中文名'], ['derived', '有派生'], ...(view.stats.missing ? [['missing', `库里没有 ${view.stats.missing}`]] : [])].map(([id, label]) => el('button', { type: 'button', 'aria-selected': String(state.filter === id), onclick: () => { state.filter = id; if (id === 'nodict') state.dictOnly = false; renderTab(); } }, label)));
+        const filters = el('div', { class: 'tabs gov-filters' }, [['all', '全部'], ['anomaly', '异常'], ['empty', '空表'], ['error', '查询失败'], ...(view.stats.stale ? [['stale', `停更 ${view.stats.stale}`]] : []), ...(view.stats.countFallbacks ? [['fallback', `计数降级 ${view.stats.countFallbacks}`]] : []), ['nodict', '未入字典'], ['noname', '缺中文名'], ['derived', '有派生'], ...(view.stats.missing ? [['missing', `库里没有 ${view.stats.missing}`]] : [])].map(([id, label]) => el('button', { type: 'button', 'aria-selected': String(state.filter === id), onclick: () => { state.filter = id; if (id === 'nodict') state.dictOnly = false; renderTab(); } }, label)));
         const dictToggle = el('button', {
             type: 'button',
             class: 'gov-dict-toggle',
@@ -388,13 +569,19 @@
                 el('thead', null, [el('tr', null, ['', '英文表名', '中文名', '英文名', '分类 / 子分类', '分层', '行数', '样例', '下游'].map((h) => el('th', { text: h })))]),
                 el('tbody', null, list.slice(0, 800).map((t) => el('tr', { onclick: () => openTable(t.key), class: t.status === 'anomaly' ? 'sev-error' : '' }, [
                     el('td', null, [el('i', { class: `dot s-${t.status}`, title: STATUS[t.status] + (t.anomaly ? `：${t.anomaly.text}` : t.error ? `：${t.error}` : '') })]),
-                    el('td', null, [el('div', { class: 'gov-key' }, [el('code', { text: t.name }), ...originBadges(t), t.type === 'view' ? el('span', { class: 'gov-tag', text: '视图' }) : null])]),
+                    el('td', null, [el('div', { class: 'gov-key' }, [
+                        el('code', { text: t.name }),
+                        ...originBadges(t),
+                        t.type === 'view' ? el('span', { class: 'gov-tag', text: '视图' }) : null,
+                        t.partition && PART_ROLE[t.partition.role] ? el('span', { class: `gov-origin ${PART_ROLE[t.partition.role][1]}`, text: PART_ROLE[t.partition.role][0], title: `${t.partition.reason || ''}${t.partition.activeKey && t.partition.activeKey !== t.key ? `（主表：${t.partition.activeKey}）` : ''}` }) : null,
+                        t.sample?.schemaDiff ? el('span', { class: 'gov-origin o-schema', text: '列变更' }) : null,
+                    ])]),
                     el('td', null, [t.nameCn ? el('span', { text: t.nameCn, title: t.nameCnSource === 'dictionary' ? '来自表字典' : t.nameCnSource === 'comment' ? '来自库表注释' : '来自目录盘点 / 标注' }) : el('span', { class: 'is-muted', text: '—' }), t.nameCn && !t.inDictionary ? el('sup', { class: 'gov-src', text: '非字典' }) : null]),
                     el('td', { text: t.nameEn || '—', class: t.nameEn ? '' : 'is-muted' }),
                     el('td', { text: [t.category, t.subCategory].filter(Boolean).join(' / ') }),
                     el('td', { text: t.layer || '' }),
-                    el('td', { class: 'num', text: t.count === null ? (t.status === 'error' ? '失败' : '—') : fmt(t.count) }),
-                    el('td', { class: 'wrap', text: t.sample ? (t.sample.status === 'ok' ? `${t.sample.sampled} 行` : (t.sample.reason || SAMPLE[t.sample.status])) : '—', title: t.sample?.reason || '' }),
+                    el('td', { class: 'num', title: t.countWarning || (t.freshnessAt ? `最近更新 ${when(t.freshnessAt)}` : ''), text: t.count === null ? (t.status === 'error' ? '失败' : '—') : `${t.countFallback ? '≈' : ''}${fmt(t.count)}` }),
+                    el('td', { class: 'wrap', text: t.sample ? (t.sample.status === 'ok' ? `${t.sample.sampled} 行${t.sample.clipped ? '（截断）' : ''}` : (t.sample.reason || SAMPLE[t.sample.status])) : '—', title: t.sample?.reason || '' }),
                     el('td', { text: t.derivedBy.length ? `${t.derivedBy.length} 张` : '' }),
                 ]))),
             ]) : el('div', { class: 'empty', text: '没有符合条件的表' }));
@@ -453,11 +640,22 @@
                 el('td', { text: c.missingInDb ? '库里已没有' : c.inDictionary ? '字典' : '' }),
             ]))),
         ])]) : el('div', { class: 'empty', text: '字段结构要先「收集样例」后才有' });
+        const diagItems = [];
+        if (d.freshnessAt) diagItems.push(`最近更新：${when(d.freshnessAt)}${d.staleDays != null ? `（${d.staleDays} 天前）` : ''}`);
+        if (d.countFallback) diagItems.push(d.countWarning || '精确计数超时，已降级估算');
+        if (d.partition) diagItems.push(`分区角色：${PART_ROLE[d.partition.role]?.[0] || d.partition.role}（${d.partition.reason || ''}${d.partition.activeKey && d.partition.activeKey !== key ? `，建议查 ${d.partition.activeKey}` : ''}）`);
+        if (d.etl) diagItems.push(`同步任务：${d.etl.taskName || d.etl.targetTable} · ${d.etl.lastStatus || '未知'}${d.etl.lastRunAt ? ` (${d.etl.lastRunAt})` : ''}${d.etl.lastError ? ` · 报错：${d.etl.lastError}` : ''}`);
+        if (s?.sampleOrder === 'latest') diagItems.push(`样例排序：按 ${s.orderByCol} 最新倒序抽样`);
+        if (s?.clipped) diagItems.push(`超宽表截断：保留 ${s.sampled} 行（>160KB 上限）`);
+        if (s?.quality?.allNullCount) diagItems.push(`样例全空列：${s.quality.allNullCount}/${d.columns.length} (${s.quality.allNullRatio}%)`);
+        if (s?.quality?.sentinelCols?.length) diagItems.push(`占位脏值列：${s.quality.sentinelCols.map((x) => `${x.col}(${x.values.join('/')})`).slice(0, 4).join('、')}`);
+        if (s?.schemaDiff) diagItems.push(`相对上次结构变更：${[s.schemaDiff.added?.length ? `+${s.schemaDiff.added.join(',')}` : '', s.schemaDiff.removed?.length ? `-${s.schemaDiff.removed.join(',')}` : '', s.schemaDiff.typeChanged?.length ? `~${s.schemaDiff.typeChanged.length}列类型` : ''].filter(Boolean).join(' ')}`);
         drawer.body.replaceChildren(
+            ...(diagItems.length ? [el('section', null, [el('h4', { text: '巡检与质量诊断' }), el('div', { class: 'gov-diag-pills' }, diagItems.map((txt) => el('span', { class: 'gov-chip', text: txt })))])] : []),
             el('section', null, [el('h4', { text: '表字典' }), form]),
             el('section', null, [el('h4', { text: `行数趋势（最近 ${d.history.length} 轮）` }), trend]),
             el('section', null, [el('h4', { text: '字段中英文映射' }), cols, el('p', { class: 'gov-note', text: '改完中文名点上面的「保存到表字典」一起保存。' })]),
-            el('section', null, [el('h4', { text: s ? `样例（${when(s.collectId && state.status.lastCollection?.finishedAt)} 收集）` : '样例' }), sampleBox]),
+            el('section', null, [el('h4', { text: s ? `样例（${when(s.collectId && state.status.lastCollection?.finishedAt)} 收集${s.sampleOrder === 'latest' ? ` · 最新优先` : ''}）` : '样例' }), sampleBox]),
             el('section', null, [el('h4', { text: '下游派生表' }), d.derivedBy.length ? el('ul', { class: 'gov-plain' }, d.derivedBy.map((x) => el('li', { text: `${x.nameCn}（${x.name}）· ${x.status === 'error' ? '计算失败' : '正常'}` }))) : el('p', { class: 'gov-note', text: '没有派生表引用这张表' })]),
         );
     }
@@ -614,18 +812,32 @@
         try { items = (await api(`/collections/${c.id}/tables`)).items || []; } catch (error) { body.replaceChildren(el('div', { class: 'empty', text: error.message })); return; }
         const REASON = { empty: '真的没有数据', inconsistent: '取样为空但计数不为 0', permission: '没有查询权限', missing: '表不存在', timeout: '查询超时', view_broken: '视图出错', unreachable: '业务库连不上', unsupported_name: '表名含特殊字符', error: '其他报错' };
         const notOk = items.filter((t) => t.status !== 'ok');
-        body.replaceChildren(
+        const notedOk = items.filter((t) => t.status === 'ok' && (t.schemaDiff || t.clipped));
+        body.replaceChildren(...[
             el('div', { class: 'bar' }, [
-                el('span', { class: 'status', text: `${when(c.finishedAt)} 收集 · 每表前 ${c.rows} 行 · ${fmt(c.tables)} 张表：有数据 ${fmt(c.ok)}，空表 ${fmt(c.empty)}，失败 ${fmt(c.error)}${c.inconsistent ? `，异常 ${c.inconsistent}` : ''}` }),
+                el('span', { class: 'status', text: `${when(c.finishedAt)} 收集 · 每表前 ${c.rows} 行 · ${fmt(c.tables)} 张表：有数据 ${fmt(c.ok)}，空表 ${fmt(c.empty)}，失败 ${fmt(c.error)}${c.inconsistent ? `，异常 ${c.inconsistent}` : ''}${c.schemaChanges ? `，结构变更 ${c.schemaChanges}` : ''}${c.clipped ? `，宽表截断 ${c.clipped}` : ''}` }),
                 el('span', { class: 'grow' }),
                 el('a', { class: 'act primary', href: `${API}/collections/${c.id}/export`, download: '' }, '导出全部（JSON）'),
             ]),
-            el('div', { class: 'gov-reasons' }, Object.entries(c.reasons || {}).map(([k, n]) => el('span', { class: 'gov-chip', text: `${REASON[k] || k} ${n}` }))),
+            el('div', { class: 'gov-reasons' }, [
+                ...Object.entries(c.reasons || {}).map(([k, n]) => el('span', { class: 'gov-chip', text: `${REASON[k] || k} ${n}` })),
+                c.schemaChanges ? el('span', { class: 'gov-chip t-spike', text: `结构变更 ${c.schemaChanges}` }) : null,
+                c.clipped ? el('span', { class: 'gov-chip', text: `超宽表截断 ${c.clipped}` }) : null,
+            ].filter(Boolean)),
             notOk.length ? el('div', { class: 'grid' }, [el('table', null, [
                 el('thead', null, [el('tr', null, ['表', '情况', '原因', '字段数'].map((h) => el('th', { text: h })))]),
                 el('tbody', null, notOk.map((t) => el('tr', { onclick: () => openTable(t.key) }, [el('td', null, [nameCell(t.key)]), el('td', { text: SAMPLE[t.status] || t.status }), el('td', { class: 'wrap', text: t.reason }), el('td', { class: 'num', text: fmt(t.columns) })]))),
             ])]) : el('div', { class: 'empty', text: '所有表都收到了样例' }),
-        );
+            notedOk.length ? el('div', { class: 'grid' }, [el('table', null, [
+                el('thead', null, [el('tr', null, ['有数据表（结构变更 / 截断提醒）', '采样', '字段数', '说明'].map((h) => el('th', { text: h })))]),
+                el('tbody', null, notedOk.map((t) => el('tr', { onclick: () => openTable(t.key) }, [
+                    el('td', null, [nameCell(t.key)]),
+                    el('td', { class: 'num', text: `${fmt(t.sampled)} 行` }),
+                    el('td', { class: 'num', text: fmt(t.columns) }),
+                    el('td', { class: 'wrap', text: [t.clipped ? '超宽表截断（>160KB）' : '', t.schemaDiff ? `结构变更：${[t.schemaDiff.added?.length ? `+${t.schemaDiff.added.join(',')}` : '', t.schemaDiff.removed?.length ? `-${t.schemaDiff.removed.join(',')}` : '', t.schemaDiff.typeChanged?.length ? `~${t.schemaDiff.typeChanged.length}列` : ''].filter(Boolean).join(' ')}` : ''].filter(Boolean).join('；') }),
+                ]))),
+            ])]) : null,
+        ].filter(Boolean));
     }
 
     // ── 巡检历史 ──
@@ -665,6 +877,7 @@
             num('linkIntervalMinutes', '派生表联动检查间隔（分钟）', { min: 1, max: 1440 }),
             num('changeRatio', '突增 / 突降阈值（%）', { min: 1, max: 10000, step: 1 }, Math.round((s.changeRatio || 0.3) * 100)),
             num('minAbsChange', '至少变化多少行才算', { min: 0 }),
+            num('staleDays', '停更告警阈值（天，0 = 关闭）', { min: 0, max: 365 }),
             num('concurrency', '并发查询数（1~8）', { min: 1, max: 8 }),
             el('label', null, [el('span', { text: '行数口径' }), el('select', { name: 'countMode' }, [el('option', { value: 'exact', ...(s.countMode !== 'estimate' ? { selected: true } : {}) }, '精确（COUNT(*)，准但慢）'), el('option', { value: 'estimate', ...(s.countMode === 'estimate' ? { selected: true } : {}) }, '估算（information_schema，快但有误差）')])]),
             el('label', { class: 'wide' }, [el('span', { text: '排除的表（支持 * 通配，或 /正则/，逗号分隔）' }), el('input', { name: 'exclude', value: (s.exclude || []).join(', '), placeholder: '*_bak, tmp_*' })]),
