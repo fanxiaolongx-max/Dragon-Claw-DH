@@ -23,6 +23,8 @@ import {
     analyzeFetchWithAi,
     saveAutoImportDatasets,
     getAutoImportSession,
+    getAutoImportDataset,
+    setAutoImportStatus,
     deleteAutoImportSession,
 } from '../services/uiv-service.js';
 
@@ -115,9 +117,19 @@ export async function uivAutoImportRoutes(fastify) {
     fastify.post('/:sessionId/datasets', async (req) => saveAutoImportDatasets(req.params.sessionId, req.body || {}, { token: tokenOf(req) }));
     fastify.delete('/:sessionId', async (req) => deleteAutoImportSession(req.params.sessionId, { token: tokenOf(req) }));
     fastify.get('/:sessionId', async (req, reply) => {
-        const session = await getAutoImportSession(req.params.sessionId, { token: tokenOf(req) });
+        const session = await getAutoImportSession(req.params.sessionId, { token: tokenOf(req), withRows: req.query?.rows !== '0' });
         if (!session) return reply.code(404).send({ error: '自动导入会话不存在或已过期' });
         reply.header('Cache-Control', 'no-store');
         return session;
+    });
+    fastify.get('/:sessionId/datasets/:datasetId', async (req, reply) => {
+        const dataset = await getAutoImportDataset(req.params.sessionId, req.params.datasetId, { token: tokenOf(req) });
+        if (!dataset) return reply.code(404).send({ error: '自动导入数据集不存在或已过期' });
+        reply.header('Cache-Control', 'no-store');
+        return dataset;
+    });
+    fastify.post('/:sessionId/status', async (req, reply) => {
+        const result = await setAutoImportStatus(req.params.sessionId, req.body?.status, { token: String(req.query?.token || '') });
+        return result || reply.code(404).send({ error: '自动导入会话不存在或已过期' });
     });
 }

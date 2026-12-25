@@ -2172,7 +2172,10 @@ window.HomeTools = { marketOpened: false };
                 message.textContent = text('正在加载最新工具目录…', 'Loading the latest catalog…');
                 summary.textContent = message.textContent;
                 trust.textContent = '';
-                const admin = localStorage.getItem('tools_super') === '1' && window.isNavSuperAdmin?.() === true && (localStorage.getItem('tools_tenant_id') || 'default') === 'default';
+                // 基座 Web 版在内网，没有外部仓库：所有人都只看平台里已开放的工具
+                const webOnly = document.documentElement.classList.contains('dh-web');
+                const admin = !webOnly && localStorage.getItem('tools_super') === '1' && window.isNavSuperAdmin?.() === true && (localStorage.getItem('tools_tenant_id') || 'default') === 'default';
+                if (webOnly) document.getElementById('toolMarketSubtitle').textContent = text('平台里已开放给全员的工具、技能和插件。', 'Tools, skills and plugins shared with everyone on this platform.');
                 document.getElementById('toolMarketSettingsBtn').style.display = admin ? '' : 'none';
                 details.style.display = admin ? '' : 'none';
                 applyButton.style.display = admin ? '' : 'none';

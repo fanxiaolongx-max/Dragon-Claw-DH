@@ -216,14 +216,44 @@ export async function filterSkillsForUser(items, identity) {
     return marked.filter((item) => item.sharedAccess || item.sharedViaConversation || isOwnSkill(item, identity));
 }
 
-export async function filterCapabilitiesForUser(groups, identity) {
-    const keys = await sharedKeys();
+// ── 个人设置：普通用户给已开放的插件改显示名、从自己的列表移除（只影响本人，与主线版 /api/distribution/personal 同接口）──
+// 目前只有抓取浮窗插件会显示这两个菜单；技能和工具在基座版没有个人副本。
+const PERSONAL_ACTIONS = new Set(['rename', 'hide', 'unhide', 'restore']);
+const personalKey = (identity) => `distribution_personal:${identity.username}`;
+
+async function personalEntries(identity) {
+    if (!identity?.username || isSuperUser(identity)) return {};
+    const entries = await kvGet(personalKey(identity), {});
+    return entries && typeof entries === 'object' && !Array.isArray(entries) ? entries : {};
+}
+
+export async function setPersonalCapability({ kind, id, action, name } = {}, identity) {
+    if (!identity?.username || isSuperUser(identity)) throw new BusinessError('超级管理员看到的是系统条目，不能做个人设置', 403);
+    if (kind !== 'cap' || typeof id !== 'string' || !id || id.length > 350 || !PERSONAL_ACTIONS.has(action)) throw new BusinessError('个人设置无效', 400);
+    if (!(await isShared('cap', id))) throw new BusinessError('该条目尚未开放', 404);
+    const cleanName = String(name || '').trim().slice(0, 80);
+    if (action === 'rename' && !cleanName) throw new BusinessError('名称不能为空', 400);
+    const entries = await personalEntries(identity);
+    const key = `cap:${id}`;
+    entries[key] = { ...entries[key], ...(action === 'rename' ? { name: cleanName } : { hidden: action === 'hide' }) };
+    await kvSet(personalKey(identity), entries);
+    return { success: true };
+}
+
+/** includeHidden：工具市场要列出自己移除过的插件，供恢复 */
+export async function filterCapabilitiesForUser(groups, identity, { includeHidden = false } = {}) {
+    const [keys, personal] = await Promise.all([sharedKeys(), personalEntries(identity)]);
     const admin = isSuperUser(identity);
     const out = [];
     for (const group of groups || []) {
         const items = (group.items || [])
             .map((item) => ({ ...item, sharedAccess: keys.has(`cap:${item.id}`) }))
-            .filter((item) => admin || item.sharedAccess);
+            .filter((item) => admin || item.sharedAccess)
+            .map((item) => {
+                const own = personal[`cap:${item.id}`];
+                return own ? { ...item, ...(own.name ? { name: own.name, nameEn: own.name } : {}), hidden: Boolean(own.hidden) } : item;
+            })
+            .filter((item) => includeHidden || !item.hidden);
         if (items.length) out.push({ ...group, count: items.length, items });
     }
     return out;

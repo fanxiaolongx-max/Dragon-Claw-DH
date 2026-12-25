@@ -247,22 +247,29 @@
             });
         });
     }
+    let hydratingNow = false;
     function hydrate(root) {
-        // hydrate 也会由附件容器调用；归组时包含正文及附件。
-        compactFileReferences(root?.closest?.(FILE_MESSAGE_SCOPE) || root);
-        (root || document).querySelectorAll?.('.ai-file-chip:not([data-hydrated])').forEach(chip => {
-            chip.dataset.hydrated = '1';
-            stat(chip.dataset.aiFile).then(info => {
-                const meta = chip.querySelector('.ai-file-chip-meta');
-                if (info.error) {
-                    chip.classList.add('is-missing');
-                    chip.title = info.error;
-                    if (meta) meta.textContent = info.error;
-                    return;
-                }
-                if (meta) meta.textContent = [meta.textContent, formatSize(info.size)].filter(Boolean).join(' · ');
+        if (hydratingNow) return;
+        hydratingNow = true;
+        try {
+            // hydrate 也会由附件容器调用；归组时包含正文及附件。
+            compactFileReferences(root?.closest?.(FILE_MESSAGE_SCOPE) || root);
+            (root || document).querySelectorAll?.('.ai-file-chip:not([data-hydrated])').forEach(chip => {
+                chip.dataset.hydrated = '1';
+                stat(chip.dataset.aiFile).then(info => {
+                    const meta = chip.querySelector('.ai-file-chip-meta');
+                    if (info.error) {
+                        chip.classList.add('is-missing');
+                        chip.title = info.error;
+                        if (meta) meta.textContent = info.error;
+                        return;
+                    }
+                    if (meta) meta.textContent = [meta.textContent, formatSize(info.size)].filter(Boolean).join(' · ');
+                });
             });
-        });
+        } finally {
+            hydratingNow = false;
+        }
     }
 
     // 预览独立于外部会话卡片，关闭时保留原卡片 DOM、滚动位置和面板开关。
@@ -710,8 +717,46 @@
         if (wrap) { wrap.classList.add('is-missing'); wrap.textContent = `🖼 ${img.dataset.name || img.alt || ''} · ${t('missing')}`; }
     }, true);
 
+    const pendingHydrateRoots = new Set();
+    let hydrateRaf = 0;
+    function scheduleHydrate(node) {
+        pendingHydrateRoots.add(node || document);
+        if (hydrateRaf) return;
+        hydrateRaf = requestAnimationFrame(() => {
+            hydrateRaf = 0;
+            const roots = [...pendingHydrateRoots];
+            pendingHydrateRoots.clear();
+            if (roots.includes(document)) {
+                hydrate(document);
+                return;
+            }
+            for (const root of roots) {
+                if (root && root.isConnected) hydrate(root);
+            }
+        });
+    }
+    function nodeMayContainFileChip(node) {
+        if (!node || node.nodeType !== 1) return false;
+        if (node.classList?.contains('ai-file-chip')) return true;
+        return Boolean(node.querySelector?.('.ai-file-chip'));
+    }
     new MutationObserver(records => {
-        if (records.some(record => record.addedNodes.length || record.removedNodes.length)) hydrate(document);
+        if (hydratingNow) return;
+        for (const record of records) {
+            for (const added of record.addedNodes) {
+                if (nodeMayContainFileChip(added)) {
+                    scheduleHydrate(added.closest?.(FILE_MESSAGE_SCOPE) || added);
+                }
+            }
+            if (record.removedNodes.length && record.target?.nodeType === 1 && record.target.closest?.(FILE_MESSAGE_SCOPE)) {
+                for (const removed of record.removedNodes) {
+                    if (removed.nodeType === 1 && (removed.classList?.contains('ai-file-chip') || removed.classList?.contains('ai-file-chip-group'))) {
+                        scheduleHydrate(record.target.closest(FILE_MESSAGE_SCOPE));
+                        break;
+                    }
+                }
+            }
+        }
     }).observe(document.documentElement, { childList: true, subtree: true });
 
     const style = document.createElement('style');

@@ -96,6 +96,7 @@ const USER_WRITES = [
     ['POST', /^\/uiv-ai-adapter(?:\/.*)?$/],
     // 运行批脚本时抓取页逐表上传到自动导入会话、导入完成后删除会话：由会话 token 保护，普通账号也要能用
     ['POST', /^\/uiv-auto-import\/[A-Za-z0-9_-]{4,100}\/datasets$/],
+    ['POST', /^\/uiv-auto-import\/[A-Za-z0-9_-]{4,100}\/status$/],
     ['DELETE', /^\/uiv-auto-import\/[A-Za-z0-9_-]{4,100}$/],
     ['POST', /^\/platform-metrics\/open$/],
     ['POST', /^\/recent-nav$/],
@@ -109,6 +110,8 @@ const USER_WRITES = [
     ['PUT', /^\/ai\/conversation-list$/],
     ['*', /^\/ai\/sessions(?:\/.*)?$/], // 路由内校验会话归属
     ['POST', /^\/report-msg\/export$/],
+    ['PATCH', /^\/distribution\/personal$/], // 只改本人看到的插件名称和显示
+    ['POST', /^\/custom-tools\/ai-metadata$/], // 导入自己的工具时由 AI 填名称和简介
     ['POST', /^\/custom-tools$/], // 普通用户发布的工具只有自己可见
     ['POST', /^\/custom-tools\/[^/]+\/bridge$/], // 自定义 HTML 工具只读数据桥（路由内校验可见性与只读 SQL）
     ['POST', /^\/agent-workspace\/approvals\/[^/]+$/], // 只能批自己发起的（路由内校验）

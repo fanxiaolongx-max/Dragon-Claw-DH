@@ -8,6 +8,7 @@ import {
     listSkillBackups, getSkillBackup, rollbackSkill,
 } from '../services/skill-service.js';
 import { listCustomTools, getCustomTool, saveCustomTool, deleteCustomTool, renameCustomTool } from '../services/custom-tool-service.js';
+import { describeToolHtml } from '../services/tool-metadata-service.js';
 import { listBookmarks, updateBookmark } from '../services/browser-bookmark-service.js';
 import { saveChatUpload, readChatUpload } from '../services/chat-upload-service.js';
 import { decideApproval } from '../agent/approvals.js';
@@ -161,6 +162,16 @@ export async function customToolsRoutes(fastify) {
         if (!tool) return reply.code(404).send({ error: '工具不存在' });
         return { sharedAccess: await setToolShared(tool.slug, req.body.sharedAccess, { builtIn: Boolean(tool.builtIn) }) };
     });
+    // 导入工具时由 AI 填好中英文名称、简介和标签；失败不影响手动填写
+    fastify.post('/ai-metadata', async (req, reply) => {
+        const metadata = await describeToolHtml(req.body || {}).catch((error) => {
+            if (error instanceof BusinessError && error.code === 400) throw error;
+            req.log?.warn?.({ err: error }, 'tool metadata generation failed');
+            return null;
+        });
+        if (!metadata) return reply.code(503).send({ error: 'AI 自动生成当前不可用，请手动填写工具信息，不影响继续导入', code: 'AI_METADATA_UNAVAILABLE' });
+        return { success: true, ...metadata };
+    });
     fastify.post('/', async (req, reply) => reply.code(201).send(await saveCustomTool(req.body || {}, req.userIdentity)));
     fastify.patch('/:slug/name', async (req) => renameCustomTool(req.params.slug, { name: req.body?.name, nameEn: req.body?.nameEn }, req.userIdentity));
     fastify.delete('/:slug', async (req) => deleteCustomTool(req.params.slug, req.userIdentity));
@@ -180,7 +191,13 @@ export async function customToolsRoutes(fastify) {
     });
     // 桌面版的工具市场、备份等接口：Web 版没有，返回空结果保持页面安静
     fastify.get('/f12-to-extension/scripts', async () => ({ scripts: [] }));
-    fastify.get('/market/platform', async () => ({ tools: [] }));
+    // 工具市场：已开放给全员的工具（外部仓库依赖公网，Web 版不提供）
+    fastify.get('/market/platform', async (req, reply) => {
+        reply.header('Cache-Control', 'no-store');
+        const tools = (await listCustomTools(resolveRequestIdentity(req))).filter((tool) => tool.sharedAccess);
+        return { tools: tools.map(({ slug, href, name, nameEn, description, descriptionEn, icon, builtIn, updatedAt }) => (
+            { slug, href, name, nameEn, description, descriptionEn, icon, builtIn, updatedAt, hidden: false, installed: true })) };
+    });
     fastify.get('/backup/summary', async () => ({ tools: [], count: 0 }));
     fastify.get('/team-tools', async () => ({ items: [] }));
 }

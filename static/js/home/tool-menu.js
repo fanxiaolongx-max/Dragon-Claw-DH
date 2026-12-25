@@ -417,6 +417,8 @@
     function reviewAction(kind, id, accept, target) {
         // 1. 管理员自己就是审核员，不需要提交审核，直接可以更新工具
         if (isAdmin() || isSuperAdmin()) return null;
+        // 基座 Web 版没有文件更新审核流程
+        if (document.documentElement.classList.contains('dh-web')) return null;
 
         // 2. 首先得自己上传更新了，然后才能有提交更新审核的按钮，不然更新啥呢
         if (!CatalogUpdateAudit.hasUploadedUpdate(kind, id, target)) return null;
@@ -763,7 +765,7 @@
                 if (canPersonalize()) {
                     actions.push(...personalActions('cap', target.capabilityId, target, () => window.HomeCapabilities?.reload?.(), options));
                 }
-                if (admin && canPersonalize() && isF12Builtin) {
+                if (admin && canPersonalize() && isF12Builtin && !document.documentElement.classList.contains('dh-web')) {
                     actions.push({
                         id: 'update', label: t('localUpdate'), icon: 'upload',
                         run: () => pickUpdateFile(target.badge === 'extension' ? '.zip' : '.js', async file => {

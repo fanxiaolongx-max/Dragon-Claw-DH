@@ -196,9 +196,19 @@
 
     function shortTime(value) {
         const date = new Date(value);
-        if (Number.isNaN(date.getTime())) return '';
-        const sameDay = new Date().toDateString() === date.toDateString();
-        return sameDay ? date.toLocaleTimeString(lang(), { hour: '2-digit', minute: '2-digit', hour12: false }) : date.toLocaleDateString(lang(), { month: 'short', day: 'numeric' });
+        const ms = date.getTime();
+        if (!Number.isFinite(ms)) return '';
+        const sec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+        if (sec < 60) return lang() === 'en-US' ? 'now' : '刚刚';
+        const min = Math.floor(sec / 60);
+        if (min < 60) return `${min}m`;
+        const hr = Math.floor(min / 60);
+        if (hr < 24) return `${hr}h`;
+        const day = Math.floor(hr / 24);
+        if (day < 30) return `${day}d`;
+        const mo = Math.floor(day / 30);
+        if (mo < 12) return `${mo}mo`;
+        return `${Math.floor(day / 365)}y`;
     }
 
     const ICONS = {
@@ -755,7 +765,9 @@
                 });
                 main.appendChild(chips);
             }
-            api.addCopy(message, item.content, { modelName: item.modelName || '', usage: item.usage || null, rounds: item.rounds || [] });
+            api.addCopy(message, item.content, { modelName: item.modelName || '', usage: item.usage || null, rounds: item.rounds || [], createdAt: item.createdAt || null });
+        } else if (api.addUserCopy) {
+            api.addUserCopy(message, item.content, item.content, { createdAt: item.createdAt || null, allowRetry: false });
         }
         const meta = document.createElement('div');
         meta.className = 'wl-msg-meta';

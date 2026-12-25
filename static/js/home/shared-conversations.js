@@ -1857,14 +1857,26 @@ body:not(.dc-chatting) .shc-cap-bar{display:none}
         // 消息渲染完（工具栏出现）或换了对话：补上评论按钮与标记
         let applyTimer = 0;
         const schedule = () => { clearTimeout(applyTimer); applyTimer = setTimeout(() => { if (cmtActive()) refreshComments(); else if (cmt.sessionId) resetComments(); }, 120); };
-        new MutationObserver(records => {
-            for (const record of records) {
-                for (const node of record.addedNodes) {
-                    if (node.nodeType === 1 && (node.classList.contains('dc-msg') || node.classList.contains('dc-msg-tools') || node.querySelector?.('.dc-msg-tools'))) return schedule();
+        const attachCommentObserver = () => {
+            const thread = document.getElementById('dcThread');
+            if (!thread || thread.dataset.shcCmtObserved) return false;
+            thread.dataset.shcCmtObserved = '1';
+            new MutationObserver(records => {
+                for (const record of records) {
+                    for (const node of record.addedNodes) {
+                        if (node.nodeType === 1 && (node.classList.contains('dc-msg') || node.classList.contains('dc-msg-tools') || node.querySelector?.('.dc-msg-tools'))) return schedule();
+                    }
                 }
-                if (record.type === 'attributes' && record.target.id === 'dcThread') return schedule();
-            }
-        }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+            }).observe(thread, { childList: true, subtree: true });
+            new MutationObserver(() => schedule()).observe(thread, { attributes: true, attributeFilter: ['class'] });
+            return true;
+        };
+        if (!attachCommentObserver()) {
+            const bootObserver = new MutationObserver(() => {
+                if (attachCommentObserver()) bootObserver.disconnect();
+            });
+            bootObserver.observe(document.body, { childList: true, subtree: true });
+        }
     }
 
     // ── 启动 ──

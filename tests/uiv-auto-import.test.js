@@ -62,6 +62,27 @@ test('per-table uploads accumulate in one session, are archived on the server an
         const missing = await fetch(`${url}/api/upload/source-batches/from-auto-import`, { method: 'POST', headers: admin, body: JSON.stringify({ sessionId: 'e'.repeat(32), token }) });
         assert.equal(missing.status, 404);
 
+        // 页面先要清单再逐表读取，才能显示进度、不必一次收整批
+        const at = (path, t = token) => `${url}/api/uiv-auto-import/${sid}${path}?token=${t}`;
+        const list = await (await fetch(`${at('')}&rows=0`, { headers: json() })).json();
+        assert.ok(list.datasets.every((d) => !('rows' in d)));
+        assert.deepEqual(list.datasets.map((d) => d.rowCount), [1, 2, 1, 1]);
+        const bridge = await (await fetch(at(`/datasets/${list.datasets[1].id}`), { headers: json() })).json();
+        assert.deepEqual([bridge.name, bridge.rows], ['bridge.csv', [{ n: 1 }, { n: 2 }]]);
+        assert.equal((await fetch(at(`/datasets/${list.datasets[1].id}`, 'c'.repeat(32)), { headers: json() })).status, 403);
+        assert.equal((await fetch(at('/datasets/nope'), { headers: json() })).status, 404);
+
+        // 状态：完成后数据清掉、只留标记，不能退回，也不再收新表
+        const setStatus = (status, t = token) => fetch(at('/status', t), { method: 'POST', headers: json(), body: JSON.stringify({ status }) });
+        assert.equal((await setStatus('bogus')).status, 400);
+        assert.equal((await setStatus('processing', 'c'.repeat(32))).status, 403);
+        assert.equal((await (await setStatus('processing')).json()).status, 'processing');
+        assert.equal((await (await setStatus('completed')).json()).status, 'completed');
+        assert.equal((await (await setStatus('failed')).json()).status, 'completed');
+        const finished = await (await fetch(at(''), { headers: json() })).json();
+        assert.deepEqual([finished.importStatus, finished.datasets], ['completed', []]);
+        assert.equal((await post({ name: 'late.csv', rows: [{ a: 1 }] })).status, 409);
+
         // 导入完成后删除会话
         assert.equal((await (await fetch(`${url}/api/uiv-auto-import/${sid}?token=${token}`, { method: 'DELETE', headers: json() })).json()).success, true);
         assert.equal((await fetch(`${url}/api/uiv-auto-import/${sid}?token=${token}`, { headers: json() })).status, 404);

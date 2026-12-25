@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { config, STATIC_DIR } from '../config.js';
-import { filterCapabilitiesForUser, setShared, setPageAccess, listPages } from '../services/distribution-service.js';
+import { filterCapabilitiesForUser, filterSkillsForUser, isSuperUser, setPersonalCapability, setShared, setPageAccess, listPages } from '../services/distribution-service.js';
 import { listSkills } from '../services/skill-service.js';
 import { resolveRequestIdentity } from '../core/identity.js';
 import { pushLog, listLogs } from '../core/log-ring.js';
@@ -423,9 +423,7 @@ export async function platformShellRoutes(fastify) {
     }));
 
     // ── Home Capabilities & Page Updates & Bootstrap ────────
-    fastify.get('/api/home/capabilities', async (req, reply) => {
-        reply.header('Cache-Control', 'no-store');
-        const lang = req.query?.lang === 'en-US' ? 'en-US' : 'zh-CN';
+    async function capabilityGroups(lang) {
         const scripts = await listUivScripts().catch(() => []);
         const byOrigin = new Map();
         for (const s of scripts) {
@@ -467,7 +465,12 @@ export async function platformShellRoutes(fastify) {
                 items: floatItems,
             });
         }
-        return { groups: await filterCapabilitiesForUser(groups, resolveRequestIdentity(req)), generatedAt: new Date().toISOString() };
+        return groups;
+    }
+    const langOf = (req) => (req.query?.lang === 'en-US' ? 'en-US' : 'zh-CN');
+    fastify.get('/api/home/capabilities', async (req, reply) => {
+        reply.header('Cache-Control', 'no-store');
+        return { groups: await filterCapabilitiesForUser(await capabilityGroups(langOf(req)), resolveRequestIdentity(req)), generatedAt: new Date().toISOString() };
     });
 
     let bundledPageUpdatesCache = null;
@@ -637,7 +640,24 @@ export async function platformShellRoutes(fastify) {
     });
 
     fastify.get('/api/chat-history/status', async () => ({ enabled: false, indexedCount: 0 }));
-    fastify.get('/api/distribution/catalog', async () => ({ items: [] }));
+    // 工具市场里普通用户能看到的技能和插件（含自己移除过的插件，可在这里恢复）
+    fastify.get('/api/distribution/catalog', async (req, reply) => {
+        reply.header('Cache-Control', 'private, no-store');
+        const identity = resolveRequestIdentity(req);
+        if (isSuperUser(identity)) return { items: [] };
+        const [skills, groups] = await Promise.all([
+            listSkills().then((items) => filterSkillsForUser(items, identity)),
+            capabilityGroups(langOf(req)).then((all) => filterCapabilitiesForUser(all, identity, { includeHidden: true })),
+        ]);
+        return { items: [
+            ...skills.filter((item) => item.sharedAccess).map((item) => ({
+                id: item.id, kind: 'skill', name: item.name, nameEn: item.nameEn, description: item.description, descriptionEn: item.descriptionEn,
+                icon: item.icon, href: `/?skill=${encodeURIComponent(item.id)}`, hidden: false,
+            })),
+            ...groups.flatMap((group) => group.items.map((item) => ({ ...item, kind: 'cap', hidden: Boolean(item.hidden) }))),
+        ] };
+    });
+    fastify.patch('/api/distribution/personal', async (req) => setPersonalCapability(req.body || {}, resolveRequestIdentity(req)));
     // 「全员开放 / 关闭开放」技能或插件（与主线版同接口）：仅超级管理员，条目必须存在
     fastify.patch('/api/distribution', async (req, reply) => {
         const identity = resolveRequestIdentity(req);

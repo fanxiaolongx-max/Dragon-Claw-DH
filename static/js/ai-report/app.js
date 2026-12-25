@@ -27,7 +27,7 @@
     function checkpoint(){state.undo.push(snapshotOf(state.doc));if(state.undo.length>60)state.undo.shift();}
     function undo(){const previous=state.undo.pop();if(!previous)return status(t('没有可撤销的操作','Nothing to undo'));state.doc=JSON.parse(previous);render();status(t('已撤销','Undone'));}
     let statusTimer=null;
-    function status(message){const node=$('#airStatus'),unsaved=dirty();$('[data-air=save]').disabled=!!state.saving||!unsaved;node.classList.toggle('is-dirty',unsaved);clearTimeout(statusTimer);if(message){node.textContent=message;statusTimer=setTimeout(()=>status(),3500);return;}node.textContent=state.busy.size?t(`AI 正在处理 ${state.busy.size} 个格子…`,`AI working on ${state.busy.size} cell(s)…`):unsaved?t('● 未保存','● Unsaved'):t('已保存','Saved');}
+    function status(message,{persist=false}={}){const node=$('#airStatus'),unsaved=dirty();$('[data-air=save]').disabled=!!state.saving||!unsaved;node.classList.toggle('is-dirty',unsaved);clearTimeout(statusTimer);if(message){node.textContent=message;if(!persist)statusTimer=setTimeout(()=>status(),3500);return;}node.textContent=state.busy.size?t(`AI 正在处理 ${state.busy.size} 个格子…`,`AI working on ${state.busy.size} cell(s)…`):unsaved?t('● 未保存','● Unsaved'):t('已保存','Saved');}
 
     // The whole report is one more conversation target: its style chat lives on doc.style and only changes the look.
     const REPORT='__report__';
@@ -88,6 +88,7 @@
         }
         return state.preview||state.printing?[]:changed;
     }
+    let layoutError='';
     function render(){
         if(state.preview||state.printing)focusEditor?.close({animate:false});
         focusEditor?.beforeRender();
@@ -103,17 +104,20 @@
         focusEditor?.sync();
         // Widgets are interactive in the page; printing freezes them so every row and chart lands on paper.
         const widgetOptions={palette:AiReportWidgets.paletteOf(state.doc.style.theme),interactive:{editing:!state.preview,lang:state.lang,onChange:saveInteractiveChange}};
-        AiReportLayout.apply(reportRoot,cellId=>find(cellId)?.cell?.layout);
-        if(state.printing)AiReportWidgets.freeze(reportRoot,widgetLookup,widgetOptions);else{AiReportWidgets.hydrate(reportRoot,widgetLookup,widgetOptions);AiReportLayout.fitRows(reportRoot);fitCells();if(!state.preview){decorateSlots();paintSettling();}}
-        AiReportLayout.drawDividers(reportRoot);
-        // Everything above measured the report at full size; a zoomed-out view (moving chapters) comes back last.
-        applyZoom();
-        if(splashLayer)reportRoot.append(splashLayer);AiReportSplash.play(reportRoot,splash);
-        if(!state.preview&&!state.printing&&M.cells(state.doc).some(cell=>AiReportRunner.readsReport(cell)))followReport();
+        // Layout polish must never hide an already rendered report: a failure here is logged and shown in the status line.
+        try{
+            AiReportLayout.apply(reportRoot,cellId=>find(cellId)?.cell?.layout);
+            if(state.printing)AiReportWidgets.freeze(reportRoot,widgetLookup,widgetOptions);else{AiReportWidgets.hydrate(reportRoot,widgetLookup,widgetOptions);AiReportLayout.fitRows(reportRoot);fitCells();if(!state.preview){decorateSlots();paintSettling();}}
+            AiReportLayout.drawDividers(reportRoot);
+            // Everything above measured the report at full size; a zoomed-out view (moving chapters) comes back last.
+            applyZoom();
+            if(splashLayer)reportRoot.append(splashLayer);AiReportSplash.play(reportRoot,splash);
+            if(!state.preview&&!state.printing&&M.cells(state.doc).some(cell=>AiReportRunner.readsReport(cell)))followReport();
+        }catch(error){console.error('[ai-report] layout failed',error);layoutError=t('部分排版未完成：','Part of the layout could not be applied: ')+(error?.message||error);}
         for(const input of reportRoot.querySelectorAll('[data-ask] textarea')){const id=input.closest('[data-ask]').dataset.ask;if(state.drafts.get(id))input.value=state.drafts.get(id);if(caret?.id===id){input.focus({preventScroll:true});input.setSelectionRange(caret.start,caret.end);}}
         chat.render(state.preview?null:state.selected);
         document.body.classList.toggle('air-chat-open',!chatRoot.hidden);
-        toolbar();status();
+        toolbar();status(layoutError,{persist:Boolean(layoutError)});layoutError='';
     }
     const isCurrentDefault=()=>Boolean(state.doc?.id&&(state.doc.isDefault||state.reports.find(item=>item.id===state.doc.id)?.isDefault));
     function toolbar(){
@@ -1195,7 +1199,10 @@
             // Saving updates the toolbar; keep live cells, focus and unsent chat text in place.
             await loadReports();toolbar();status(dirty()?t('已保存；还有新的修改待保存','Saved; newer changes are still unsaved'):t('已保存到服务器','Saved to server'));
         }
-        catch(error){status(t('保存失败：','Save failed: ')+error.message);}
+        catch(error){
+            const message=error.status===403&&!error.body?.error?t('保存请求被服务器或访问网关拒绝（HTTP 403），当前修改尚未保存。','The server or gateway rejected saving (HTTP 403). Changes are still unsaved.'):error.message;
+            status(t('保存失败：','Save failed: ')+message,{persist:true});
+        }
         finally{state.saving=false;$('[data-air=save]').disabled=!dirty();}
     }
     async function setDefaultReport(id,nextDefault=true){
@@ -1290,7 +1297,7 @@
         const requestedId=query.get('id')||query.get('report')||'';
         const initialId=(requestedId&&state.reports.some(item=>item.id===requestedId)?requestedId:'')||state.reports.find(item=>item.isDefault)?.id||state.reports[0]?.id||'';
         try{await step('report',()=>initialId?openReport(initialId):newReport());}
-        catch(error){reportRoot.innerHTML=`<p class="air-error">${esc(t('月报加载失败：','Could not load the report: ')+error.message)}</p>`;}
+        catch(error){console.error('[ai-report] open failed',error);reportRoot.innerHTML=`<p class="air-error">${esc(t('月报加载失败：','Could not load the report: ')+error.message)}</p>`;}
         document.body.classList.remove('air-booting');
         await startup?.finish();
     })();

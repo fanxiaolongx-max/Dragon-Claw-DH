@@ -397,6 +397,7 @@ export async function saveAutoImportDatasets(sessionId, payload = {}, { token = 
         const now = Date.now();
         const existing = await readAutoImportMeta(sid);
         if (existing?.token && token && existing.token !== token) throw new BusinessError('自动导入会话 token 不匹配', 403);
+        if (existing?.importStatus === 'completed') throw new BusinessError('自动导入已完成', 409);
         const record = existing && !Array.isArray(existing.datasets?.[0]?.rows) ? existing : {
             sessionId: sid,
             token: String(token || ''),
@@ -458,17 +459,22 @@ export async function saveAutoImportDatasets(sessionId, payload = {}, { token = 
     });
 }
 
-/** 读取会话（含每张表的全部行）；带 token 时校验 */
-export async function getAutoImportSession(sessionId, { token = '' } = {}) {
+async function readDatasetRows(sid, datasets) {
+    const keys = datasets.flatMap((dataset) => dataset.chunks.map((chunk) => chunkKey(sid, dataset, chunk)));
+    const chunkRows = await forKeyBatches(keys, (filter) => selectTable('dh_uiv_import_sessions', filter));
+    const byKey = new Map(chunkRows.map((r) => [r.session_id, r.payload_json]));
+    return (dataset) => dataset.chunks.flatMap((chunk) => parseJsonCol(byKey.get(chunkKey(sid, dataset, chunk)), []) || []);
+}
+
+/** 读取会话；带 token 时校验。withRows=false 只要清单，行数据由页面逐表读取（可显示进度，也不必一次传整批） */
+export async function getAutoImportSession(sessionId, { token = '', withRows = true } = {}) {
     const sid = String(sessionId || '').trim();
     if (!sid || !/^[a-zA-Z0-9_-]{4,100}$/.test(sid)) return null;
     const record = await readAutoImportMeta(sid);
     if (!record) return null;
     if (record.token && token && record.token !== token) throw new BusinessError('自动导入会话 token 不匹配', 403);
     if (Array.isArray(record.datasets?.[0]?.rows)) return record; // 旧格式
-    const keys = record.datasets.flatMap((dataset) => dataset.chunks.map((chunk) => chunkKey(sid, dataset, chunk)));
-    const chunkRows = await forKeyBatches(keys, (filter) => selectTable('dh_uiv_import_sessions', filter));
-    const byKey = new Map(chunkRows.map((r) => [r.session_id, r.payload_json]));
+    const rowsOf = withRows ? await readDatasetRows(sid, record.datasets) : null;
     const { token: _secret, ...visible } = record;
     return {
         ...visible,
@@ -478,9 +484,41 @@ export async function getAutoImportSession(sessionId, { token = '' } = {}) {
             name: dataset.name,
             rowCount: dataset.rowCount,
             uploadedAt: dataset.uploadedAt,
-            rows: dataset.chunks.flatMap((chunk) => parseJsonCol(byKey.get(chunkKey(sid, dataset, chunk)), []) || []),
+            ...(rowsOf ? { rows: rowsOf(dataset) } : {}),
         })),
     };
+}
+
+/** 读取会话里的一张表 */
+export async function getAutoImportDataset(sessionId, datasetId, { token = '' } = {}) {
+    const sid = checkAutoImportSessionId(sessionId);
+    const record = await readAutoImportMeta(sid);
+    if (record?.token && record.token !== token) throw new BusinessError('自动导入会话 token 不匹配', 403);
+    const dataset = record?.datasets?.find((d) => d.id === datasetId);
+    if (!dataset) return null;
+    return { id: dataset.id, name: dataset.name, rows: (await readDatasetRows(sid, [dataset]))(dataset) };
+}
+
+const AUTO_IMPORT_STATUSES = new Set(['processing', 'completed', 'failed', 'skipped']);
+
+/** 记录导入进度；完成后删掉各表的行、只留一条标记，重复打开导入链接时不会再导一遍 */
+export async function setAutoImportStatus(sessionId, status, { token = '' } = {}) {
+    const sid = checkAutoImportSessionId(sessionId);
+    if (!AUTO_IMPORT_STATUSES.has(status)) throw new BusinessError('自动导入状态无效');
+    return withAutoImportLock(sid, async () => {
+        const record = await readAutoImportMeta(sid);
+        if (!record) return null;
+        if (record.token && record.token !== token) throw new BusinessError('自动导入会话 token 不匹配', 403);
+        if (record.importStatus !== 'completed') {
+            const finished = status === 'completed' ? record.datasets || [] : [];
+            record.importStatus = status;
+            record.updatedAt = new Date().toISOString();
+            if (status === 'completed') record.datasets = [];
+            await writeAutoImportRow(sid, record, record);
+            await forKeyBatches(finished.flatMap((dataset) => (dataset.chunks || []).map((chunk) => chunkKey(sid, dataset, chunk))), (filter) => deleteRows('dh_uiv_import_sessions', filter).then(() => []));
+        }
+        return { status: record.importStatus };
+    });
 }
 
 /** 导入完成后删除临时会话（元信息与各表的行） */

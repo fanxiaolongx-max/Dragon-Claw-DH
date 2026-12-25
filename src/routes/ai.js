@@ -18,6 +18,9 @@ import {
     deleteSession,
     listMessages,
     appendMessage,
+    setMessageFeedback,
+    forkSession,
+    forkFromMessages,
     getConversationList,
     reorderConversationList,
     saveConversationList,
@@ -244,6 +247,52 @@ export async function aiRoutes(fastify) {
     fastify.post('/sessions/:sessionId/stop', async (req) => ({
         stopped: stopRun({ sessionId: req.params.sessionId, owner: ownerOf(req) }),
     }));
+
+    fastify.post('/sessions/fork-messages', async (req, reply) => {
+        try {
+            return await forkFromMessages({
+                ownerId: ownerOf(req),
+                title: req.body?.title || '',
+                messages: req.body?.messages,
+                titleSuffix: req.body?.titleSuffix || '分支',
+            });
+        } catch (err) {
+            return reply.code(err.statusCode || 500).send({
+                code: err.code || 'FORK_FAILED',
+                error: err.statusCode ? err.message : `创建分支对话失败: ${err.message}`,
+            });
+        }
+    });
+
+    fastify.post('/sessions/:sessionId/fork', async (req, reply) => {
+        const access = await accessSession(req);
+        if (!access) return notFound(reply);
+        try {
+            return await forkSession({
+                sessionId: req.params.sessionId,
+                upToMessageId: req.body?.upToMessageId || '',
+                ownerId: ownerOf(req),
+                titleSuffix: req.body?.titleSuffix || '分支',
+            });
+        } catch (err) {
+            return reply.code(err.statusCode || 500).send({
+                code: err.code || 'FORK_FAILED',
+                error: err.statusCode ? err.message : `创建分支对话失败: ${err.message}`,
+            });
+        }
+    });
+
+    fastify.post('/sessions/:sessionId/messages/:messageId/feedback', async (req, reply) => {
+        const access = await accessSession(req);
+        if (!access) return notFound(reply);
+        const result = await setMessageFeedback(
+            req.params.sessionId,
+            req.params.messageId,
+            req.body?.rating || ''
+        );
+        if (!result) return reply.code(404).send({ code: 'MESSAGE_NOT_FOUND', error: '消息不存在' });
+        return { ok: true, ...result };
+    });
 
     fastify.get('/sessions/:sessionId/export', async (req, reply) => {
         const access = await accessSession(req);

@@ -13,6 +13,8 @@ html.dh-web .v2-pop-item[data-v2-action="promotions"],
 /* 友情链接：Web 版首页不带链接清单，子菜单是空的 */
 html.dh-web .v2-pop-item[data-v2-action="links"],
 html.dh-web .v2-nav-item[data-v2-action="links"],
+/* 工具中心「添加」菜单：内置工具随安装包发布，没有本机目录可比对 */
+html.dh-web [data-v2-do="compare"],
 html.dh-web #homeKnowledgeGraphEntry,
 /* 快速提问里依赖已隐藏能力的场景：知识图谱 */
 html.dh-web .v2-scenes [data-scene="graph"],

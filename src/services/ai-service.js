@@ -755,6 +755,102 @@ export async function appendMessage(sessionId, role, content, meta = {}) {
     });
 }
 
+export async function setMessageFeedback(sessionId, messageId, rating = '') {
+    const sid = String(sessionId || '');
+    const mid = String(messageId || '');
+    const clean = rating === 'up' || rating === 'down' ? rating : '';
+    if (!sid || !mid) return null;
+    const rows = await selectTable('ai_chat_messages', {
+        whereSql: `\`session_id\` = ${sqlVal(sid)} AND \`id\` = ${sqlVal(mid)}`,
+        limit: 1,
+        memFilter: (r) => r.session_id === sid && String(r.id) === mid,
+    });
+    if (!rows.length) return null;
+    const row = rows[0];
+    const meta = parseJsonCol(row.meta_json, {}) || {};
+    const nextMeta = { ...meta, feedback: clean };
+    if (!clean) delete nextMeta.feedback;
+    await updateRows('ai_chat_messages', { meta_json: JSON.stringify(nextMeta) }, {
+        whereSql: `\`session_id\` = ${sqlVal(sid)} AND \`id\` = ${sqlVal(row.id)}`,
+        memFilter: (r) => r.session_id === sid && String(r.id) === String(row.id),
+    });
+    return { sessionId: sid, messageId: String(row.id), feedback: clean };
+}
+
+export async function forkSession({ sessionId, upToMessageId = '', ownerId = 'default', titleSuffix = '分支' } = {}) {
+    const sid = String(sessionId || '');
+    if (!sid) throw Object.assign(new Error('缺少源对话 ID'), { statusCode: 400, code: 'FORK_SESSION_REQUIRED' });
+    const source = await getSession(sid);
+    if (!source) throw Object.assign(new Error('源对话不存在'), { statusCode: 404, code: 'SESSION_NOT_FOUND' });
+    const allRows = await listMessages(sid);
+    let cutoff = allRows.length;
+    if (upToMessageId) {
+        const idx = allRows.findIndex((row) => String(row.id) === String(upToMessageId));
+        if (idx >= 0) cutoff = idx + 1;
+    }
+    const slice = allRows.slice(0, cutoff);
+    if (!slice.length) throw Object.assign(new Error('该对话暂无可分支的消息'), { statusCode: 400, code: 'FORK_EMPTY' });
+    const baseTitle = String(source.title || slice.find((r) => r.role === 'user')?.content?.replace(/\s+/g, ' ').trim().slice(0, 40) || '新对话')
+        .replace(/\s*·\s*(?:分支|Branch)$/i, '')
+        .trim();
+    const suffix = String(titleSuffix || '分支').trim().slice(0, 20);
+    const newTitle = `${baseTitle.slice(0, 68)} · ${suffix}`;
+    const newId = `chat_${crypto.randomUUID().slice(0, 12)}`;
+    await saveSession({ id: newId, ownerId, title: newTitle, metadata: source.metadata || {} });
+    const now = Date.now();
+    for (let i = 0; i < slice.length; i += 1) {
+        const { id: _id, session_id: _sid, role, content, created_at: createdAt, feedback: _fb, ...meta } = slice[i];
+        await insertRow('ai_chat_messages', {
+            session_id: newId,
+            role: role === 'model' ? 'model' : 'user',
+            content: String(content || ''),
+            meta_json: JSON.stringify(meta || {}),
+            created_at: Number(createdAt) || (now + i),
+        });
+    }
+    await updateRows('ai_chat_sessions', { updated_at: Date.now() }, {
+        whereSql: `\`id\` = ${sqlVal(newId)}`,
+        memFilter: (r) => r.id === newId,
+    });
+    return { sessionId: newId, title: newTitle, copiedCount: slice.length };
+}
+
+export async function forkFromMessages({ ownerId = 'default', title = '', messages = [], titleSuffix = '分支' } = {}) {
+    const items = (Array.isArray(messages) ? messages : [])
+        .map((item) => ({
+            role: item?.role === 'model' || item?.role === 'assistant' || item?.role === 'ai' ? 'model' : 'user',
+            content: String(item?.content || '').trim(),
+            modelName: String(item?.modelName || '').slice(0, 120),
+        }))
+        .filter((item) => item.content)
+        .slice(-200);
+    if (!items.length) throw Object.assign(new Error('暂无可分支的消息'), { statusCode: 400, code: 'FORK_EMPTY' });
+    const baseTitle = String(title || items.find((m) => m.role === 'user')?.content?.replace(/\s+/g, ' ').trim().slice(0, 40) || '新对话')
+        .replace(/\s*·\s*(?:分支|Branch)$/i, '')
+        .trim();
+    const suffix = String(titleSuffix || '分支').trim().slice(0, 20);
+    const newTitle = `${baseTitle.slice(0, 68)} · ${suffix}`;
+    const newId = `chat_${crypto.randomUUID().slice(0, 12)}`;
+    await saveSession({ id: newId, ownerId, title: newTitle });
+    const now = Date.now();
+    for (let i = 0; i < items.length; i += 1) {
+        const item = items[i];
+        const meta = item.modelName ? { model_name: item.modelName } : {};
+        await insertRow('ai_chat_messages', {
+            session_id: newId,
+            role: item.role,
+            content: item.content,
+            meta_json: JSON.stringify(meta),
+            created_at: now + i,
+        });
+    }
+    await updateRows('ai_chat_sessions', { updated_at: Date.now() }, {
+        whereSql: `\`id\` = ${sqlVal(newId)}`,
+        memFilter: (r) => r.id === newId,
+    });
+    return { sessionId: newId, title: newTitle, copiedCount: items.length };
+}
+
 export async function getConversationList(ownerId) {
     return (await kvGet(`${CONVERSATION_LIST_KEY_PREFIX}${ownerId}`, [])) || [];
 }
