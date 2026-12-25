@@ -1,10 +1,37 @@
 /* Shared visual and explicit startup tasks; never estimates network progress by time. */
 (function(){
  'use strict';
+ /* The platform mark may be a picture on white: clear the white that touches the border, keep white inside the mark. */
+ function cutout(image){
+  const size=360,scale=Math.min(size/image.naturalWidth,size/image.naturalHeight,1),w=Math.round(image.naturalWidth*scale),h=Math.round(image.naturalHeight*scale);
+  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+  const context=canvas.getContext('2d',{willReadFrequently:true});context.imageSmoothingQuality='high';context.drawImage(image,0,0,w,h);
+  const pixels=context.getImageData(0,0,w,h),data=pixels.data,cleared=new Uint8Array(w*h),stack=[];
+  const whiteness=index=>Math.min(data[index*4],data[index*4+1],data[index*4+2]);
+  const visit=index=>{if(!cleared[index]&&data[index*4+3]>250&&whiteness(index)>236){cleared[index]=1;stack.push(index);}};
+  for(let x=0;x<w;x++){visit(x);visit((h-1)*w+x);}
+  for(let y=0;y<h;y++){visit(y*w);visit(y*w+w-1);}
+  if(!stack.length)return null;
+  while(stack.length){const index=stack.pop(),x=index%w;if(x)visit(index-1);if(x<w-1)visit(index+1);if(index>=w)visit(index-w);if(index<w*(h-1))visit(index+w);}
+  for(let index=0;index<cleared.length;index++){
+   if(cleared[index]){data[index*4+3]=0;continue;}
+   const x=index%w,near=(x&&cleared[index-1])||(x<w-1&&cleared[index+1])||cleared[index-w]||cleared[index+w];
+   if(!near)continue;
+   // Edge pixels were blended with white: take that white back out so no pale rim is left.
+   const alpha=Math.max(.05,1-whiteness(index)/255);
+   for(let channel=0;channel<3;channel++)data[index*4+channel]=Math.max(0,(data[index*4+channel]-255*(1-alpha))/alpha);
+   data[index*4+3]=Math.round(255*alpha);
+  }
+  context.putImageData(pixels,0,0);return canvas.toDataURL('image/png');
+ }
  function feather(screen){
-  // Keep the shared loader hook; every page uses the same uploadable platform mark.
-  const mark=document.createElement('img');mark.src='/assets/logo.png';mark.alt='';mark.style.cssText='width:100%;height:100%;object-fit:contain';
-  screen.querySelector('[data-startup-feather]').replaceChildren(mark);
+  // Every page uses the same uploadable platform mark: an upright copy, plus one behind it whose edge light breathes.
+  const holder=screen.querySelector('[data-startup-feather]'),image=new Image();
+  image.onload=()=>{
+   let source=image.src;try{source=cutout(image)||source;}catch(_){/* keep the original picture */}
+   holder.replaceChildren(...['startup-glow','startup-mark'].map(name=>{const mark=document.createElement('img');mark.className=name;mark.src=source;mark.alt='';return mark;}));
+  };
+  image.src='/assets/logo.png';
  }
 
  const pages={
@@ -18,7 +45,7 @@
  function create(page){
   const config=pages[page];if(!config)return;
   const screen=document.createElement('section');screen.id='platformStartup';screen.className='startup-screen';screen.setAttribute('aria-labelledby','platformStartupTitle');
-  screen.innerHTML='<div class="startup-card"><div class="startup-art" aria-hidden="true"><div class="startup-halo"></div><div class="startup-feather" data-startup-feather></div></div><p class="startup-eyebrow">DRAGON CLAW</p><h2 id="platformStartupTitle"></h2><p class="startup-message" role="status" aria-live="polite"></p><div class="startup-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div><div class="startup-progress-label"><span></span><strong>0%</strong></div><details class="startup-details"><summary></summary><ul></ul></details><div class="startup-actions"><button type="button" data-startup-continue></button><button type="button" data-startup-retry hidden></button></div></div>';
+  screen.innerHTML='<div class="startup-card"><div class="startup-art" aria-hidden="true"><div class="startup-feather" data-startup-feather></div></div><p class="startup-eyebrow">DRAGON CLAW</p><h2 id="platformStartupTitle"></h2><p class="startup-message" role="status" aria-live="polite"></p><div class="startup-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div><div class="startup-progress-label"><span></span><strong>0%</strong></div><details class="startup-details"><summary></summary><ul></ul></details><div class="startup-actions"><button type="button" data-startup-continue></button><button type="button" data-startup-retry hidden></button></div></div>';
   document.body.classList.add('platform-booting');document.body.prepend(screen);feather(screen);
   const tasks=new Map([...config.tasks,['render','整理页面与字体','Prepare layout and fonts']].map(([key,zh,en])=>[key,{zh,en,state:'waiting',error:'',weight:1,fraction:0,detail:''}]));
   const tr=(zh,en)=>window.ToolsI18n?.getLanguage()==='en-US'?en:zh;

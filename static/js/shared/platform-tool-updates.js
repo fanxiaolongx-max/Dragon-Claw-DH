@@ -611,6 +611,8 @@ async function builtinSyncCheckCacheKey() {
 async function checkBuiltinToolsSync() {
     // 导航在首页和工具 iframe 中都会加载；全局自动提醒只由顶层页面负责。
     if (window.top !== window) return;
+    // 基座 Web 版的内置工具随安装包发布，没有可比对的来源
+    if (document.documentElement.classList.contains('dh-web')) return;
     const toolMarketOpened = () => window.HomeTools?.marketOpened === true;
     if (toolMarketOpened()) return;
     if (

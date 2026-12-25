@@ -130,7 +130,6 @@ function renderHistoryLoadingState(container, activeStepKey, percent) {
             <div class="history-feather-loader" id="history-feather-loader">
                 <div class="history-feather-card">
                     <div class="startup-art" aria-hidden="true">
-                        <div class="startup-halo"></div>
                         <div class="startup-feather" data-startup-feather></div>
                     </div>
                     <p class="startup-eyebrow">DRAGON CLAW · SNAPSHOTS</p>
@@ -546,7 +545,6 @@ window.deleteHistorySnapshot = async function(id) {
                 impactEl.innerHTML = `
                     <div class="history-delete-progress-card">
                         <div class="startup-art" aria-hidden="true">
-                            <div class="startup-halo"></div>
                             <div class="startup-feather" data-startup-feather></div>
                         </div>
                         <h4>${escapeHTML(SLAT('sla.history.deleteProgressTitle'))}</h4>

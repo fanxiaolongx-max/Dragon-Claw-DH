@@ -244,12 +244,13 @@
     // Static mode: charts become SVG, tables show every row (up to 500), tabs stay stacked with headings.
     function freeze(root,lookup,{palette=DEFAULT_PALETTE,dark=false}={}){
         const isDark=Boolean(dark||root?.classList?.contains?.('is-dark')||root?.closest?.('.is-dark'));
-        each(root,lookup,(element,widget)=>{
+        // One broken widget must not abort printing or the whole export.
+        each(root,lookup,(element,widget)=>guard(element,()=>{
             element.dataset.hydrated='1';
             if(widget.type==='interactive'){element.innerHTML=window.AiReportSanitize.clean(widget.spec.snapshot||'<p>交互格子尚未加载，请打开预览后再导出 / Open preview before exporting.</p>');element.style.height='auto';}
             else if(widget.type==='chart'){element.innerHTML=chartSvg(widget.spec,palette,parseInt(element.style.height,10)||320,isDark);element.style.height='auto';}
             else if(widget.type==='datatable')element.innerHTML=staticTable(widget.spec);
-        });
+        }));
     }
     const paletteOf=theme=>theme?.palette?.length?[...theme.palette,...DEFAULT_PALETTE].slice(0,8):DEFAULT_PALETTE;
     window.AiReportWidgets={cleanSpecs,hydrate,freeze,dispose,paletteOf,chartDataUrl,chartOption};
