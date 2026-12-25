@@ -755,10 +755,30 @@ export async function appendMessage(sessionId, role, content, meta = {}) {
     });
 }
 
-export async function setMessageFeedback(sessionId, messageId, rating = '') {
+const FEEDBACK_REASON_CODES = ['off_topic', 'inaccurate', 'tool_failed', 'incomplete', 'slow_format'];
+
+function normalizeFeedbackReason(value) {
+    const clean = String(value || '').trim().replace(/\s+/g, ' ');
+    if (!clean) return '';
+    if (FEEDBACK_REASON_CODES.includes(clean)) return clean;
+    return clean.slice(0, 120);
+}
+
+function toDayKey(ms) {
+    const d = new Date(ms);
+    if (Number.isNaN(d.getTime())) return '';
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function computeRate(up, total) {
+    return total > 0 ? Math.round((up / total) * 1000) / 10 : null;
+}
+
+export async function setMessageFeedback(sessionId, messageId, rating = '', reason = '', actor = '') {
     const sid = String(sessionId || '');
     const mid = String(messageId || '');
     const clean = rating === 'up' || rating === 'down' ? rating : '';
+    const cleanReason = clean === 'down' ? normalizeFeedbackReason(reason) : '';
     if (!sid || !mid) return null;
     const rows = await selectTable('ai_chat_messages', {
         whereSql: `\`session_id\` = ${sqlVal(sid)} AND \`id\` = ${sqlVal(mid)}`,
@@ -768,13 +788,290 @@ export async function setMessageFeedback(sessionId, messageId, rating = '') {
     if (!rows.length) return null;
     const row = rows[0];
     const meta = parseJsonCol(row.meta_json, {}) || {};
-    const nextMeta = { ...meta, feedback: clean };
-    if (!clean) delete nextMeta.feedback;
+    const nextMeta = { ...meta };
+    const feedbackAt = clean ? new Date().toISOString() : null;
+    if (!clean) {
+        delete nextMeta.feedback;
+        delete nextMeta.feedback_reason;
+        delete nextMeta.feedback_at;
+        delete nextMeta.feedback_by;
+    } else {
+        nextMeta.feedback = clean;
+        nextMeta.feedback_at = feedbackAt;
+        if (actor) nextMeta.feedback_by = String(actor);
+        if (cleanReason) nextMeta.feedback_reason = cleanReason;
+        else delete nextMeta.feedback_reason;
+    }
     await updateRows('ai_chat_messages', { meta_json: JSON.stringify(nextMeta) }, {
         whereSql: `\`session_id\` = ${sqlVal(sid)} AND \`id\` = ${sqlVal(row.id)}`,
         memFilter: (r) => r.session_id === sid && String(r.id) === String(row.id),
     });
-    return { sessionId: sid, messageId: String(row.id), feedback: clean };
+    return {
+        sessionId: sid,
+        messageId: String(row.id),
+        rating: clean,
+        feedback: clean,
+        reason: cleanReason,
+        feedbackReason: cleanReason,
+        feedbackAt,
+    };
+}
+
+export async function getFeedbackAnalytics({ days = 30, rating = 'all', reason = '', model = '', query = '', limit = 60, owner = null } = {}) {
+    const safeDays = [0, 7, 30, 90, 180, 365].includes(Number(days)) ? Number(days) : (Number(days) > 0 ? Math.min(365, Math.round(Number(days))) : 30);
+    const safeLimit = Math.min(100, Math.max(1, Number(limit) || 60));
+    const ratingFilter = ['up', 'down'].includes(String(rating || '').toLowerCase()) ? String(rating).toLowerCase() : 'all';
+    const reasonFilter = String(reason || '').trim();
+    const modelFilter = String(model || '').trim();
+    const keyword = String(query || '').trim().toLowerCase();
+
+    const pageSize = Math.min(500, Math.max(1, config.maxPageSize));
+    const sessionRows = await selectTable('ai_chat_sessions', {
+        orderBySql: '`updated_at` DESC',
+        limit: pageSize,
+        memFilter: () => true,
+        memSort: (a, b) => Number(b.updated_at || 0) - Number(a.updated_at || 0),
+    });
+    const sessionById = new Map();
+    for (const s of sessionRows) {
+        const meta = parseJsonCol(s.metadata_json, {}) || {};
+        sessionById.set(String(s.id), {
+            id: String(s.id),
+            owner: String(s.owner_id || ''),
+            title: String(s.title || '').trim() || '未命名对话',
+            pagePath: String(meta.pagePath || meta.page_path || '/').trim() || '/',
+            pageTitle: String(meta.pageTitle || meta.page_title || '').trim(),
+        });
+    }
+
+    const feedbackRows = await selectTable('ai_chat_messages', {
+        whereSql: "`meta_json` LIKE '%\"feedback\":%'",
+        orderBySql: '`id` DESC',
+        limit: pageSize,
+        memFilter: (r) => {
+            const m = parseJsonCol(r.meta_json, {}) || {};
+            return m.feedback === 'up' || m.feedback === 'down';
+        },
+        memSort: (a, b) => Number(b.id || 0) - Number(a.id || 0),
+    });
+
+    const nowMs = Date.now();
+    const cutoffMs = safeDays > 0 ? nowMs - safeDays * 86400 * 1000 : 0;
+    const recent7dCutoff = nowMs - 7 * 86400 * 1000;
+    const prev7dCutoff = nowMs - 14 * 86400 * 1000;
+
+    const normalizedAll = [];
+    for (const row of feedbackRows) {
+        const meta = parseJsonCol(row.meta_json, {}) || {};
+        if (meta.feedback !== 'up' && meta.feedback !== 'down') continue;
+        const sess = sessionById.get(String(row.session_id || '')) || { title: '未命名对话', owner: '', pagePath: '/', pageTitle: '' };
+        const user = String(meta.feedback_by || sess.owner || '').trim() || '未知用户';
+        if (owner !== null && owner !== undefined && String(owner).trim() !== '') {
+            const targetOwner = String(owner);
+            if (sess.owner !== targetOwner && String(meta.feedback_by || '') !== targetOwner) continue;
+        }
+        const rawTs = meta.feedback_at || row.created_at;
+        const tsMs = Number.isFinite(Number(rawTs)) ? Number(rawTs) : (Date.parse(String(rawTs || '')) || nowMs);
+        const pagePath = String(meta.page_path || sess.pagePath || '/').trim() || '/';
+        const pageTitle = String(meta.page_title || sess.pageTitle || '').trim();
+        const scene = pageTitle || (pagePath === '/' ? '主对话工作台' : pagePath);
+        const modelName = String(meta.model_name || meta.modelName || '').trim() || '未标记模型';
+        const fbReason = meta.feedback === 'down' ? String(meta.feedback_reason || '').trim() : '';
+        normalizedAll.push({
+            id: String(row.id),
+            numId: Number(row.id || 0),
+            sessionId: String(row.session_id || ''),
+            sessionTitle: sess.title,
+            rating: meta.feedback,
+            reason: fbReason,
+            modelName,
+            pagePath,
+            scene,
+            user,
+            content: String(row.content || ''),
+            feedbackAt: meta.feedback_at || (Number.isFinite(Number(row.created_at)) ? new Date(Number(row.created_at)).toISOString() : String(row.created_at || '')),
+            createdAt: Number.isFinite(Number(row.created_at)) ? new Date(Number(row.created_at)).toISOString() : String(row.created_at || ''),
+            tsMs,
+            dayKey: toDayKey(tsMs),
+        });
+    }
+    normalizedAll.sort((a, b) => b.tsMs - a.tsMs || b.numId - a.numId);
+
+    const inWindow = cutoffMs > 0 ? normalizedAll.filter((item) => item.tsMs >= cutoffMs) : normalizedAll;
+
+    let up = 0;
+    let down = 0;
+    let withReasonDown = 0;
+    const sessionSet = new Set();
+    const userSet = new Set();
+    const modelMap = new Map();
+    const sceneMap = new Map();
+    const userMap = new Map();
+    const reasonMap = new Map();
+    const dayMap = new Map();
+
+    const bump = (map, key, extra, ratingVal) => {
+        let b = map.get(key);
+        if (!b) {
+            b = { ...extra, total: 0, up: 0, down: 0 };
+            map.set(key, b);
+        }
+        b.total += 1;
+        if (ratingVal === 'up') b.up += 1;
+        else b.down += 1;
+    };
+
+    for (const item of inWindow) {
+        if (item.rating === 'up') up += 1;
+        else {
+            down += 1;
+            const rk = item.reason || 'unspecified';
+            if (item.reason) withReasonDown += 1;
+            reasonMap.set(rk, (reasonMap.get(rk) || 0) + 1);
+        }
+        if (item.sessionId) sessionSet.add(item.sessionId);
+        if (item.user) userSet.add(item.user);
+        bump(modelMap, item.modelName, { model: item.modelName }, item.rating);
+        bump(sceneMap, item.pagePath, { pagePath: item.pagePath, scene: item.scene }, item.rating);
+        bump(userMap, item.user, { user: item.user }, item.rating);
+        if (item.dayKey) bump(dayMap, item.dayKey, { date: item.dayKey }, item.rating);
+    }
+
+    let recent7dUp = 0, recent7dTotal = 0, prev7dUp = 0, prev7dTotal = 0;
+    for (const item of normalizedAll) {
+        if (item.tsMs >= recent7dCutoff) {
+            recent7dTotal += 1;
+            if (item.rating === 'up') recent7dUp += 1;
+        } else if (item.tsMs >= prev7dCutoff) {
+            prev7dTotal += 1;
+            if (item.rating === 'up') prev7dUp += 1;
+        }
+    }
+
+    const trend = [];
+    if (safeDays > 0 && safeDays <= 30) {
+        for (let i = safeDays - 1; i >= 0; i--) {
+            const key = toDayKey(nowMs - i * 86400 * 1000);
+            const b = dayMap.get(key) || { date: key, total: 0, up: 0, down: 0 };
+            trend.push({ date: b.date, total: b.total, up: b.up, down: b.down, positiveRate: computeRate(b.up, b.total) });
+        }
+    } else {
+        for (const b of [...dayMap.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-30)) {
+            trend.push({ date: b.date, total: b.total, up: b.up, down: b.down, positiveRate: computeRate(b.up, b.total) });
+        }
+    }
+
+    const finalize = (map) => [...map.values()]
+        .map((b) => ({ ...b, positiveRate: computeRate(b.up, b.total) }))
+        .sort((a, b) => b.total - a.total || (b.down - a.down));
+
+    const byModel = finalize(modelMap);
+    const byScene = finalize(sceneMap);
+    const byUser = finalize(userMap).slice(0, 15);
+    const byReason = [...reasonMap.entries()]
+        .map(([code, count]) => ({ reason: code, count, share: down > 0 ? Math.round((count / down) * 1000) / 10 : 0 }))
+        .sort((a, b) => {
+            if (a.reason === 'unspecified') return 1;
+            if (b.reason === 'unspecified') return -1;
+            return b.count - a.count;
+        });
+
+    let filtered = inWindow;
+    if (ratingFilter !== 'all') filtered = filtered.filter((i) => i.rating === ratingFilter);
+    if (reasonFilter) {
+        filtered = reasonFilter === 'unspecified'
+            ? filtered.filter((i) => i.rating === 'down' && !i.reason)
+            : filtered.filter((i) => i.reason === reasonFilter);
+    }
+    if (modelFilter) filtered = filtered.filter((i) => i.modelName === modelFilter);
+
+    const candidates = keyword ? filtered : filtered.slice(0, safeLimit);
+    const userMsgsBySession = new Map();
+    const sids = [...new Set(candidates.map((i) => i.sessionId).filter(Boolean))];
+    for (const sid of sids) {
+        const rows = await selectTable('ai_chat_messages', {
+            whereSql: `\`session_id\` = ${sqlVal(sid)} AND \`role\` = 'user'`,
+            orderBySql: '`id` ASC',
+            limit: pageSize,
+            memFilter: (r) => r.session_id === sid && r.role === 'user',
+            memSort: (a, b) => Number(a.id || 0) - Number(b.id || 0),
+        });
+        userMsgsBySession.set(sid, rows.map((u) => ({ numId: Number(u.id || 0), content: String(u.content || '') })));
+    }
+
+    const findQuestion = (item) => {
+        const list = userMsgsBySession.get(item.sessionId) || [];
+        let found = '';
+        for (const u of list) {
+            if (u.numId < item.numId) found = u.content;
+            else break;
+        }
+        return found || item.sessionTitle;
+    };
+
+    const hydrated = candidates.map((item) => {
+        const qFull = findQuestion(item).trim();
+        const aFull = item.content.trim();
+        return {
+            id: item.id,
+            sessionId: item.sessionId,
+            sessionTitle: item.sessionTitle,
+            rating: item.rating,
+            reason: item.reason,
+            modelName: item.modelName,
+            pagePath: item.pagePath,
+            scene: item.scene,
+            user: item.user,
+            feedbackAt: item.feedbackAt,
+            createdAt: item.createdAt,
+            question: qFull.slice(0, 220),
+            questionFull: qFull.slice(0, 1200),
+            answer: aFull.slice(0, 320),
+            answerFull: aFull.slice(0, 2400),
+        };
+    });
+
+    const finalSamples = keyword
+        ? hydrated.filter((s) => (
+            s.questionFull.toLowerCase().includes(keyword) ||
+            s.answerFull.toLowerCase().includes(keyword) ||
+            s.sessionTitle.toLowerCase().includes(keyword) ||
+            s.modelName.toLowerCase().includes(keyword) ||
+            s.user.toLowerCase().includes(keyword) ||
+            s.reason.toLowerCase().includes(keyword)
+        )).slice(0, safeLimit)
+        : hydrated;
+
+    const total = up + down;
+    return {
+        summary: {
+            total,
+            up,
+            down,
+            positiveRate: computeRate(up, total),
+            withReasonDown,
+            uniqueSessions: sessionSet.size,
+            uniqueUsers: userSet.size,
+            recent7dTotal,
+            recent7dPositiveRate: computeRate(recent7dUp, recent7dTotal),
+            prev7dTotal,
+            prev7dPositiveRate: computeRate(prev7dUp, prev7dTotal),
+            scope: owner ? 'mine' : 'all',
+            days: safeDays,
+            generatedAt: new Date().toISOString(),
+        },
+        trend,
+        byModel,
+        byReason,
+        byScene,
+        byUser,
+        filters: {
+            models: byModel.map((m) => m.model),
+            reasons: byReason.map((r) => r.reason),
+        },
+        samples: finalSamples,
+        sampleTotal: keyword ? finalSamples.length : filtered.length,
+    };
 }
 
 export async function forkSession({ sessionId, upToMessageId = '', ownerId = 'default', titleSuffix = '分支' } = {}) {

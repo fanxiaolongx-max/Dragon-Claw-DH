@@ -19,6 +19,7 @@ import {
     listMessages,
     appendMessage,
     setMessageFeedback,
+    getFeedbackAnalytics,
     forkSession,
     forkFromMessages,
     getConversationList,
@@ -288,10 +289,31 @@ export async function aiRoutes(fastify) {
         const result = await setMessageFeedback(
             req.params.sessionId,
             req.params.messageId,
-            req.body?.rating || ''
+            req.body?.rating || '',
+            req.body?.reason || '',
+            ownerOf(req)
         );
         if (!result) return reply.code(404).send({ code: 'MESSAGE_NOT_FOUND', error: '消息不存在' });
         return { ok: true, ...result };
+    });
+
+    fastify.get('/feedback/analytics', async (req, reply) => {
+        const identity = resolveRequestIdentity(req);
+        const isAdmin = Boolean(identity?.isAdmin || identity?.isSuper || identity?.role === 'admin');
+        const requestedScope = String(req.query?.scope || '').toLowerCase();
+        const ownerScope = (!isAdmin || requestedScope === 'mine') ? identity.username : null;
+        const days = req.query?.days !== undefined ? Number(req.query.days) : 30;
+        const data = await getFeedbackAnalytics({
+            days: Number.isFinite(days) ? days : 30,
+            rating: req.query?.rating || 'all',
+            reason: req.query?.reason || '',
+            model: req.query?.model || '',
+            query: req.query?.query || '',
+            limit: req.query?.limit || 60,
+            owner: ownerScope,
+        });
+        reply.header('Cache-Control', 'private, no-store');
+        return { ...data, canViewAll: isAdmin };
     });
 
     fastify.get('/sessions/:sessionId/export', async (req, reply) => {
