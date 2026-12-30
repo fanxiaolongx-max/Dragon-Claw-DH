@@ -95,7 +95,7 @@ const fail = (message, summary = message) => ({ ok: false, summary: String(summa
 export const PAGE_CONFIG_TOOLS = [
     {
         name: 'read_page_config',
-        description: '读取平台各页面保存的配置（不在业务表里、SQL 查不到的那部分）：一键催办通讯录、报表看板配置、数据导入设置与映射模板、月报默认模板、专题分析客户映射、导航与首页配置等。不传 key 列出你能读的配置；传 key 读内容。内容大时先看返回的结构，再用 path 取子字段（如 "assignments" 或 "items.0"），数组可用 offset / limit 分页。只读，键名像密码 / 令牌的字段会隐藏。',
+        description: '读取平台各页面保存的配置（不在业务表里、SQL 查不到的那部分）：一键催办通讯录、报表看板配置、数据导入设置与映射模板、月报默认模板、专题分析客户映射、导航与首页配置等。不传 key 列出你能读的配置；传 key 读内容。内容大时先看返回的结构，再用 path 取子字段（如 "assignments" 或 "items.0"），数组可用 offset / limit 分页。只读，内容原样返回。',
         parameters: {
             type: 'object',
             properties: {
